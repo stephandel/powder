@@ -1,0 +1,141 @@
+// Ablauf-Tests im Browser (WebKit, 402 × 874), ohne echtes Netz: node tests/app.test.js
+const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
+const { webkit } = require('playwright');
+const W = path.join(__dirname, '..'), PORT = +process.env.PORT || 8894, U = 'http://localhost:' + PORT + '/';
+const F = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixturen/werte.json')));
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+const srv = http.createServer((q, r) => { let p = new URL(q.url, U).pathname; if (p === '/') p = '/index.html'; try { const b = fs.readFileSync(path.join(W, p)); r.writeHead(200, { 'content-type': T[path.extname(p)] || 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); } });
+let gut = 0, schlecht = 0, b;
+async function seite(opt = {}, init) {
+  const c = await b.newContext({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', ...opt });
+  const st = { netz: 'gut', abrufe: [], fehler: [] };
+  await c.route((u) => u.hostname !== 'localhost', async (r) => {
+    const u = new URL(r.request().url());
+    if (u.hostname === 'tile.openstreetmap.org') return r.fulfill({ contentType: 'image/png', body: PNG });
+    if (u.hostname !== 'api.open-meteo.com') { st.fehler.push('fremd: ' + u.hostname); return r.abort(); }
+    st.abrufe.push(u); const kopf = { 'access-control-allow-origin': '*' };
+    if (st.netz === 'aus') return r.abort('internetdisconnected');
+    if (st.netz === '429') return r.fulfill({ status: 429, headers: kopf, body: '{}' });
+    const n = u.searchParams.get('latitude').split(',').length, q = u.searchParams.has('daily') ? F.berg : F.tal;
+    return r.fulfill({ headers: kopf, json: n === 1 ? q[4] : Array.from({ length: n }, (_, i) => q[i % 20]) });
+  });
+  await c.clock.install({ time: F.jetzt }); if (init) await c.addInitScript(init);
+  const p = await c.newPage(); p.on('pageerror', (e) => st.fehler.push(e.message));
+  await p.goto(U); await p.clock.runFor(1200); return { p, st, c };
+}
+const warte = (p, f, a) => p.waitForFunction(f, a, { timeout: 8000, polling: 50 });
+const fertig = (p) => warte(p, () => /^Stand \d\d:\d\d$/.test(document.getElementById('stand').textContent));
+// Bis zu 5 Tests laufen nebeneinander (eigene Browser-Kontexte); allein = true wartet, bis alle anderen fertig sind
+const laufend = new Set();
+async function test(name, f, opt, init, allein) {
+  if (process.argv[2] && !name.includes(process.argv[2])) return;
+  while (laufend.size >= (allein ? 1 : 5)) await Promise.race(laufend);
+  const l = einTest(name, f, opt, init).finally(() => laufend.delete(l)); laufend.add(l);
+}
+async function einTest(name, f, opt, init) {
+  let s; try { s = await seite(opt, init); await f(s.p, s.st, s.c); assert.deepEqual(s.st.fehler, []); gut++; console.log('✔ ' + name); }
+  catch (e) { schlecht++; console.log('✖ ' + name + '\n   ' + String(e.message).split('\n').slice(0, 6).join('\n   ')); } finally { if (s) await s.c.close(); }
+}
+(async () => {
+  await new Promise((r) => srv.listen(PORT, r)); b = await webkit.launch();
+  await test('Start: Karte, nächste 3 Tage, alle 20 Gebiete in den Marken, nur 2 Abrufe', async (p, st) => {
+    await fertig(p); assert.equal(st.abrufe.length, 2); assert.equal(await p.textContent('#tage-text'), 'Nächste 3 Tage');
+    const n = await p.$$eval('.marke-punkt', (m) => m.reduce((s, x) => s + 1 + +(x.querySelector('.marke-mehr')?.textContent || 0), 0)); assert.equal(n, 20);
+    assert.ok(await p.$$eval('.marke-punkt', (m) => { const k = document.getElementById('karte').getBoundingClientRect(); return m.every((x) => { const r = x.getBoundingClientRect(); return r.left >= k.left && r.right <= k.right && r.top >= k.top && r.bottom <= k.bottom; }); }), 'Marke liegt außerhalb der Karte');
+    assert.ok(await p.$$eval('.leaflet-tile-loaded', (k) => k.length) > 0, 'Kartenkacheln fehlen');
+  });
+  await test('Zeitraum wirkt auf Karte und Übersicht gleich, Reihenfolge stimmt', async (p) => {
+    await fertig(p); await p.tap('[data-art=gefallen]'); await p.fill('#tage', '14');
+    assert.equal(await p.textContent('#tage-text'), 'Letzte 14 Tage'); const satz = await p.textContent('#satz');
+    const max = Math.max(...await p.$$eval('.marke-punkt', (m) => m.map((x) => parseInt(x.firstChild.textContent) || 0)));
+    await p.tap('#tab-liste'); const cm = await p.$$eval('.rang-cm', (x) => x.map((y) => parseInt(y.firstChild.textContent) || 0));
+    assert.equal(cm.length, 20); assert.deepEqual(cm, [...cm].sort((a, c) => c - a)); assert.equal(cm[0], max); assert.ok(satz.includes(cm[0] + ' cm'));
+    const paare = await p.$$eval('.rang li', (l) => l.map((x) => [parseInt(x.querySelector('.rang-cm').textContent) || 0, parseInt(x.querySelector('.rang-tal').textContent.slice(4)) || 0]));
+    assert.ok(paare.every(([o, u]) => u <= o) && paare[0][1] < paare[0][0] / 2, 'Tal und Berg vertauscht oder gleich: ' + JSON.stringify(paare));
+    await p.tap('[data-art=heute]'); assert.equal(await p.isVisible('#tage'), false);
+  });
+  await test('Gebiet: drei Summen, Tage, Tippen auf Balken, Fertig schließt', async (p) => {
+    await fertig(p); await p.tap('#tab-liste'); await p.tap('[data-id=kitzsteinhorn]');
+    assert.equal(await p.textContent('#gebiet-titel'), 'Kitzsteinhorn / Kaprun'); assert.equal(await p.$$eval('.tg details', (d) => d.length), 14);
+    await p.locator('.spalte').nth(11).tap(); assert.match(await p.textContent('#balken-wert'), /25\.12\.: Berg \d+ cm/);
+    await p.locator('.tg summary').first().tap(); assert.equal(await p.locator('.tg-teile').first().isVisible(), true);
+    await p.tap('#blatt-gebiet [data-zu]'); await warte(p, () => document.getElementById('blatt-gebiet').hidden);
+  });
+  await test('Zurück-Geste schließt das Gebiet, zwei schnelle Tipps auf Fertig verlassen die App nicht', async (p) => {
+    await fertig(p); await p.tap('#tab-liste'); await p.tap('[data-id=laax]'); await p.goBack(); await warte(p, () => document.getElementById('blatt-gebiet').hidden);
+    await p.tap('#knopf-suche'); await p.fill('#suche', 'laax'); await p.tap('#suche-liste [data-id=laax]');
+    await p.evaluate(() => { const k = document.querySelector('#blatt-gebiet [data-zu]'); k.click(); k.click(); });
+    await warte(p, () => document.getElementById('blatt-gebiet').hidden); assert.equal(await p.isVisible('#blatt-suche'), true); assert.equal(p.url(), U);
+  });
+  await test('Suche: aufnehmen lädt nur das neue Gebiet; Doppeltipp auf den Stern ändert nichts', async (p, st) => {
+    await fertig(p); await p.tap('#knopf-suche'); await p.fill('#suche', 'obertauern'); const s = p.locator('.such-stern').first();
+    await s.tap(); await s.tap(); assert.equal(await s.getAttribute('aria-pressed'), 'false'); assert.equal(await p.evaluate(() => JSON.parse(localStorage['powder-gebiete']).length), 20);
+    await p.waitForTimeout(300); const vor = st.abrufe.length; await s.tap(); await p.waitForTimeout(500);
+    for (const u of st.abrufe.slice(vor)) assert.equal(u.searchParams.get('latitude').split(',').length, 1);
+    await p.tap('#blatt-suche [data-zu]'); await p.tap('#tab-liste'); await warte(p, () => document.querySelectorAll('.rang li').length === 21);
+    await warte(p, () => !document.querySelector('#rang').textContent.includes('Noch keine Werte'));
+  });
+  await test('Umlaute und mehrere Wörter in der Suche', async (p) => {
+    await p.tap('#knopf-suche'); for (const q of ['soelden', 'Sölden', 'solden', 'schweiz titlis']) { await p.fill('#suche', q); assert.match(await p.textContent('.such-name'), /Sölden|Titlis/, q); }
+    await p.fill('#suche', 'xyzxyz'); assert.equal(await p.textContent('#suche-meldung'), 'Kein Skigebiet gefunden.');
+  });
+  await test('Entfernen im Gebiet und Startgebiete wieder aufnehmen', async (p) => {
+    await fertig(p); await p.tap('#tab-liste'); await p.tap('[data-id=laax]'); await p.tap('#gebiet-merken'); assert.match(await p.textContent('#gebiet-meldung'), /entfernt/);
+    await p.tap('#blatt-gebiet [data-zu]'); await warte(p, () => document.querySelectorAll('.rang li').length === 19);
+    await p.tap('#tab-mehr'); await p.tap('#mehr-start'); assert.match(await p.textContent('#mehr-meldung'), /1 Gebiete/); await p.tap('#tab-liste'); assert.equal(await p.$$eval('.rang li', (l) => l.length), 20);
+  });
+  await test('Ohne Netz: letzte Werte bleiben, Hinweis steht da', async (p, st) => {
+    await fertig(p); st.netz = 'aus'; await p.clock.runFor(3700e3); await warte(p, () => /nicht aktuell/.test(document.getElementById('stand').textContent)); assert.ok((await p.$$('.marke-punkt')).length > 5);
+    await p.reload(); await warte(p, () => /nicht aktuell/.test(document.getElementById('stand').textContent)); assert.ok((await p.$$('.marke-punkt')).length > 5);
+  });
+  await test('Erster Start gesperrt (429): klare Meldung statt leerer Seite', async (p, st) => {
+    await p.evaluate(() => localStorage.clear()); st.netz = '429'; await p.reload(); await warte(p, () => /keine weiteren Abrufe/.test(document.getElementById('satz').textContent)); assert.equal(await p.textContent('#stand'), 'Keine Werte');
+  });
+  const pause = async (p, min) => { await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => window.__weg, configurable: true }); window.__weg = true; document.dispatchEvent(new Event('visibilitychange')); }); await p.clock.setFixedTime(F.jetzt + min * 60e3 + 5000); await p.evaluate(() => { window.__weg = false; document.dispatchEvent(new Event('visibilitychange')); }); };
+  await test('Pause über 5 Minuten: Karte, Auswahl bleibt; über 3 Stunden: alles auf Anfang', async (p) => {
+    await fertig(p); await p.tap('[data-art=gefallen]'); await p.tap('#tab-liste'); await p.tap('[data-id=laax]'); await pause(p, 6);
+    await warte(p, () => document.getElementById('blatt-gebiet').hidden && document.body.dataset.reiter === 'karte'); assert.match(await p.textContent('#tage-text'), /^Letzte/);
+    await pause(p, 200); assert.match(await p.textContent('#tage-text'), /^Nächste 3/);
+  });
+  for (const [name, k, v] of [['Gebiete', 'powder-gebiete', '["constructor","__proto__","laax"]'], ['Werte', 'powder-werte-1', '{"laax":null,"soelden":5,"titlis":{"stand":1e12}}']]) await test('Kaputter Speicher (' + name + ') legt die App nicht lahm', async (p) => {
+    await p.evaluate(([x, y]) => localStorage.setItem(x, y), [k, v]); await p.reload(); await fertig(p); assert.ok((await p.$$('.marke-punkt')).length >= 1);
+  });
+  await test('Marke öffnet sich mit der Eingabetaste', async (p) => {
+    await fertig(p); await p.locator('.marke:not(:has(.marke-mehr))').first().focus(); await p.keyboard.press('Enter'); assert.equal(await p.isVisible('#blatt-gebiet'), true);
+  });
+  await test('Neu geladen mit zwei offenen Blättern: danach schließt das erste Fertig', async (p) => {
+    await fertig(p); await p.tap('#knopf-suche'); await p.tap('#suche-liste [data-id=laax]'); await p.reload(); await fertig(p);
+    await p.goBack(); await p.tap('#knopf-suche'); await p.tap('#blatt-suche [data-zu]'); await warte(p, () => document.getElementById('blatt-suche').hidden && !document.getElementById('inhalt').inert);
+  });
+  await test('Balken: kräftig sind nur Tage, die überwiegend im Zeitraum liegen', async (p) => {
+    await fertig(p); await p.tap('#tab-liste'); await p.tap('[data-id=kitzsteinhorn]');   // 28.12. früh, 3 Tage: 31.12. zählt nur bis zum Morgen
+    const x = await p.$$eval('.balken-gross .an', (a) => a.map((y) => Math.floor(parseFloat(y.getAttribute('d').slice(1)) / 10) - 14)); assert.ok(x.length > 0 && x.every((n) => n >= 0 && n <= 2), 'kräftig: ' + x);
+  });
+  await test('Alles zurücksetzen lässt die Gebiete stehen', async (p) => {
+    await fertig(p); await p.fill('#tage', '9'); await p.tap('#tab-mehr'); await p.tap('#mehr-zurueck'); await p.tap('#tab-karte'); assert.equal(await p.textContent('#tage-text'), 'Nächste 3 Tage'); assert.equal(await p.evaluate(() => (JSON.parse(localStorage['powder-gebiete'] || 'null') || { length: 20 }).length), 20);
+  });
+  for (const [b2, h] of [[320, 568], [402, 874], [820, 1180], [874, 402]]) for (const gross of [false, true]) {
+    await test(`Kein Überlauf ${b2} × ${h}${gross ? ', große Schrift' : ''}`, async (p) => {
+      if (gross) await p.addStyleTag({ content: 'html{font-size:130%}' }); await fertig(p);
+      const breit = () => p.evaluate(() => { const v = innerWidth, aus = []; document.querySelectorAll('body *').forEach((e) => { if (e.closest('#karte, svg, .nur-sr') || !e.getClientRects().length) return; const r = e.getBoundingClientRect(); if (r.right > v + 1 || r.left < -1) aus.push(e.className + ' ' + Math.round(r.right)); }); return aus.slice(0, 4); });
+      const teil = () => p.evaluate(() => [...document.querySelectorAll('.tg summary > span, .g-drei div, .steuer-art button, .tg-teile > div, .legende')].filter((e) => e.getClientRects().length && e.scrollWidth > e.clientWidth + 2).map((e) => e.textContent).slice(0, 4));
+      assert.deepEqual(await breit(), []); assert.deepEqual(await teil(), []); const k = await p.locator('#karte').boundingBox(); assert.ok(k.height >= 150, 'Karte nur ' + k.height);
+      await p.evaluate(() => { document.querySelector('#tab-liste').click(); }); assert.deepEqual(await breit(), []);
+      await p.evaluate(() => { document.querySelector('[data-id=kitzsteinhorn]').click(); document.querySelector('.tg details').open = true; }); assert.deepEqual(await breit(), []); assert.deepEqual(await teil(), []);
+    }, { viewport: { width: b2, height: h } });
+  }
+  await test('Home-Bildschirm-App: tiefere Kopfzeile verdeckt nichts', async (p) => {
+    await fertig(p); await p.addStyleTag({ content: ':root{--oben-frei:30px}' });   // Playwright kennt display-mode: standalone nicht
+    const unten = (s) => p.evaluate((x) => document.querySelector(x).getBoundingClientRect().bottom, s), oben = (s) => p.evaluate((x) => document.querySelector(x).getBoundingClientRect().top, s);
+    assert.ok(await oben('.steuer') >= await unten('.kopf'), 'Kopfzeile verdeckt die Zeitraum-Wahl'); assert.ok(await unten('#karte') <= await oben('.tabbar'), 'Karte ragt unter die Tab-Leiste');
+    await p.tap('#tab-mehr'); assert.ok(await oben('#reiter-mehr .gruppe-titel') >= await unten('.kopf'));
+  });
+  await test('Service Worker: App startet ohne Netz und lässt fremde Speicher in Ruhe', async (p, st, c) => {
+    await p.evaluate(async () => { await caches.open('wetterlage-8'); await caches.open('powder-alt'); await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; });
+    await warte(p, async () => !(await caches.has('powder-alt'))); assert.equal(await p.evaluate(() => caches.has('wetterlage-8')), true);
+    await new Promise((r) => { srv.close(r); srv.closeAllConnections(); }); await p.reload(); assert.equal(await p.textContent('h1'), 'Powder'); await new Promise((r) => srv.listen(PORT, r));
+  }, { serviceWorkers: 'allow' }, null, true);
+  await Promise.all(laufend);
+  await b.close(); srv.close(); console.log(`${gut} bestanden, ${schlecht} fehlgeschlagen`); process.exit(schlecht ? 1 : 0);
+})();

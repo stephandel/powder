@@ -1,0 +1,16 @@
+{
+  "name": "Powder – Neuschnee im Überblick",
+  "short_name": "Powder",
+  "lang": "de",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#052350",
+  "theme_color": "#1A3867",
+  "icons": [
+    { "src": "app-symbol-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "app-symbol-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

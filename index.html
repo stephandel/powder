@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Powder – Neuschnee im Überblick</title>
+<meta name="description" content="Neuschnee in Skigebieten in Österreich, der Schweiz und Deutschland: gefallen, heute und kommend, auf der Karte und als Rangliste.">
+<meta name="theme-color" content="#F7FAFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1A3867" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Powder">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="powder.css">
+</head>
+<body data-reiter="karte">
+
+<header class="kopf glas" id="kopf">
+  <button type="button" class="kopf-knopf" id="knopf-neu" data-ikon="neuladen" aria-label="Werte neu laden"></button>
+  <div class="kopf-mitte">
+    <h1 class="kopf-ort">Powder</h1>
+    <div class="kopf-stand" id="stand" role="status">Lädt …</div>
+  </div>
+  <button type="button" class="kopf-knopf" id="knopf-suche" data-ikon="search" aria-label="Skigebiet suchen"></button>
+</header>
+
+<main id="inhalt" class="inhalt">
+  <section class="steuer" id="steuer" aria-label="Zeitraum">
+    <div class="segment steuer-art" id="art" role="radiogroup" aria-label="Zeitraum">
+      <button type="button" role="radio" data-art="gefallen">Gefallen</button>
+      <button type="button" role="radio" data-art="heute">Heute</button>
+      <button type="button" role="radio" data-art="kommt">Kommt</button>
+    </div>
+    <div class="steuer-tage" id="tage-zeile">
+      <label for="tage" id="tage-text"></label>
+      <input type="range" id="tage" min="1" max="14" step="1">
+    </div>
+    <p class="satz" id="satz" aria-live="polite"></p>
+  </section>
+
+  <section id="reiter-karte" role="tabpanel" aria-labelledby="tab-karte">
+    <div class="karte-huelle">
+      <div id="karte" aria-label="Karte der Skigebiete mit Neuschnee in Zentimetern"></div>
+      <button type="button" class="karte-alle glas" id="karte-alle">Alle zeigen</button>
+      <div class="legende glas" id="legende" aria-label="Farben: Neuschnee am Berg in Zentimetern"></div>
+      <p class="karte-offline glas" id="karte-offline" role="status" hidden>Ohne Netz fehlt der Kartenhintergrund.</p>
+    </div>
+  </section>
+
+  <section id="reiter-liste" role="tabpanel" aria-labelledby="tab-liste" hidden>
+    <ol class="rang" id="rang"></ol>
+    <p class="quellen">Balken: Neuschnee am Berg je Tag, 14 Tage zurück bis 14 Tage voraus, für alle Gebiete im selben Maßstab. Kräftig sind Tage, die überwiegend im gewählten Zeitraum liegen.</p>
+    <p class="quellen">Werte aus Wettermodellen, keine Messung am Berg. Wetterdaten: Open-Meteo.com (CC BY 4.0)</p>
+  </section>
+
+  <section id="reiter-mehr" role="tabpanel" aria-labelledby="tab-mehr" hidden>
+    <h2 class="gruppe-titel">Meine Gebiete</h2>
+    <div class="liste">
+      <button type="button" class="zeile-knopf" id="mehr-suche"><span class="zeile-text">Gebiete hinzufügen oder entfernen</span><span data-ikon="chevron" class="zeile-ikon zeile-pfeil"></span></button>
+      <button type="button" class="zeile-knopf" id="mehr-start"><span class="zeile-text">Die 20 Startgebiete wieder aufnehmen</span></button>
+    </div>
+    <h2 class="gruppe-titel">Auswahl</h2>
+    <div class="liste">
+      <button type="button" class="zeile-knopf" id="mehr-zurueck"><span class="zeile-text">Alles zurücksetzen<small>Zeitraum und Karte auf Anfang, deine Gebiete bleiben</small></span></button>
+    </div>
+    <p class="hinweis-zeile" id="mehr-meldung" role="status"></p>
+    <h2 class="gruppe-titel">So liest du die Werte</h2>
+    <div class="liste liste-text">
+      <p>Die Zentimeter kommen aus Wettermodellen, gerechnet für die Höhe von Berg und Tal. Kalter Schnee wird dabei lockerer und damit höher gerechnet als nasser. Auch „Gefallen“ ist gerechnet und nicht am Berg gemessen. Der Schneebericht des Gebiets kann abweichen.</p>
+      <p>„Gefallen“ und „Kommt“ zählen ganze 24 Stunden ab jetzt, „Heute“ den Tag von 0 bis 24 Uhr.</p>
+      <p>Ab dem achten Tag ist die Vorhersage nur ein grober Trend.</p>
+      <p>Diese App sagt nichts über Lawinengefahr. Dafür gilt der Lawinenlagebericht der Region.</p>
+    </div>
+    <h2 class="gruppe-titel">Quellen</h2>
+    <div class="liste liste-text">
+      <p>Wetterdaten: Open-Meteo.com (CC BY 4.0)</p>
+      <p>Karte und Skigebiete: © OpenStreetMap-Mitwirkende (ODbL), Gebiete über OpenSkiMap.org</p>
+      <p>Kartentechnik: Leaflet</p>
+      <p id="version"></p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabbar-huelle" aria-label="Bereiche">
+  <div class="tabbar glas" role="tablist" id="tabbar">
+    <button type="button" role="tab" id="tab-karte" data-reiter="karte" data-ikon="map" aria-controls="reiter-karte"><span class="tab-name">Karte</span></button>
+    <button type="button" role="tab" id="tab-liste" data-reiter="liste" data-ikon="chart" aria-controls="reiter-liste"><span class="tab-name">Übersicht</span></button>
+    <button type="button" role="tab" id="tab-mehr" data-reiter="mehr" data-ikon="more" aria-controls="reiter-mehr"><span class="tab-name">Mehr</span></button>
+  </div>
+</nav>
+
+<div class="blatt" id="blatt-gebiet" role="dialog" aria-modal="true" aria-labelledby="gebiet-titel" hidden>
+  <div class="blatt-kopf"><h2 class="blatt-titel" id="gebiet-titel" tabindex="-1"></h2><button type="button" class="blatt-fertig" data-zu>Fertig</button></div>
+  <div class="blatt-inhalt" id="gebiet-inhalt"></div>
+</div>
+
+<div class="blatt" id="blatt-suche" role="dialog" aria-modal="true" aria-labelledby="suche-titel" hidden>
+  <div class="blatt-kopf"><h2 class="blatt-titel" id="suche-titel" tabindex="-1">Skigebiete</h2><button type="button" class="blatt-fertig" data-zu>Fertig</button></div>
+  <div class="blatt-inhalt">
+    <div class="suchfeld"><label for="suche" class="nur-sr">Skigebiet suchen</label><input type="search" id="suche" placeholder="Name, Ort oder Region" autocomplete="off" autocorrect="off" enterkeyhint="search"></div>
+    <p class="hinweis-zeile" id="suche-meldung" role="status"></p>
+    <div class="liste" id="suche-liste"></div>
+  </div>
+</div>
+
+<script src="symbole.js"></script>
+<script src="ikonen.js"></script>
+<script src="lib/leaflet.min.js"></script>
+<script src="gemeinsam.js"></script>
+<script src="gebiete.js"></script>
+<script src="schnee.js"></script>
+<script src="version.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

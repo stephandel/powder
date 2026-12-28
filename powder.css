@@ -1,0 +1,150 @@
+/* powder.css – alles, was nur Powder hat. Farben der Schneemenge: ein Blau in Stufen, hell nach dunkel; im Dunkelmodus umgekehrt,
+   damit viel Schnee immer am stärksten auffällt. Zahl steht immer dabei, Farbe trägt nie allein. */
+:root {
+  --oben-frei: 0px;
+  --kopf-ist: calc(var(--kopf-hoehe) + var(--safe-top) + var(--oben-frei));
+  --s-1: #8A94A3; --s-1t: #000;
+  --s0: #E9EDF2; --s0t: #26303F;
+  --sn1: #CCE3FD; --sn1t: #0C1626;
+  --sn2: #9DC8F7; --sn2t: #0C1626;
+  --sn3: #6AABF1; --sn3t: #0C1626;
+  --sn4: #338CED; --sn4t: #000;
+  --sn5: #2370CD; --sn5t: #fff;
+  --sn6: #1757AC; --sn6t: #fff;
+  --sn7: #0E3D7E; --sn7t: #fff;
+  --balken: #1B64BE; --marke-rand: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --s-1: #6D7888; --s-1t: #000;
+    --s0: #3A4557; --s0t: #fff;
+    --sn1: #1B64BE; --sn1t: #fff;
+    --sn2: #338CED; --sn2t: #000;
+    --sn3: #519CED; --sn3t: #000;
+    --sn4: #84B9F3; --sn4t: #000;
+    --sn5: #B6D5F8; --sn5t: #000;
+    --sn6: #DCEBFC; --sn6t: #000;
+    --sn7: #FFFFFF; --sn7t: #000;
+    --balken: #84B9F3; --marke-rand: #0B1526;
+  }
+}
+[data-stufe="-1"] { --f: var(--s-1); --ft: var(--s-1t); }
+[data-stufe="0"] { --f: var(--s0); --ft: var(--s0t); }
+[data-stufe="1"] { --f: var(--sn1); --ft: var(--sn1t); }
+[data-stufe="2"] { --f: var(--sn2); --ft: var(--sn2t); }
+[data-stufe="3"] { --f: var(--sn3); --ft: var(--sn3t); }
+[data-stufe="4"] { --f: var(--sn4); --ft: var(--sn4t); }
+[data-stufe="5"] { --f: var(--sn5); --ft: var(--sn5t); }
+[data-stufe="6"] { --f: var(--sn6); --ft: var(--sn6t); }
+[data-stufe="7"] { --f: var(--sn7); --ft: var(--sn7t); }
+
+/* iOS 27 zeichnet in der Home-Bildschirm-App den Streifen unter der Statusleiste weich: Kopfzeile dort tiefer (Bibliothek, Falle 1) */
+@media (display-mode: standalone) and (orientation: portrait) and (max-width: 767px) { :root { --oben-frei: 30px; } }
+.kopf { padding-top: calc(var(--safe-top) + var(--oben-frei)); min-height: calc(var(--kopf-hoehe) + var(--safe-top) + var(--oben-frei)); grid-template-columns: auto minmax(0, 1fr) auto; }
+.kopf-ort { margin: 0; font-size: var(--fs-body); }
+.blatt { padding-top: calc(var(--safe-top) + var(--oben-frei)); }
+[hidden] { display: none !important; }
+
+body::before { background: var(--bg); }
+
+/* Zeitraum */
+.steuer { background: var(--bg-2); border-radius: var(--r-kachel); padding: var(--s2) var(--s3); margin-block-end: var(--s2); }
+.steuer-art { display: flex; }
+.steuer-art button { flex: 1; padding: 0 var(--s1); }
+.steuer-tage { display: grid; grid-template-columns: 9.5em 1fr; align-items: center; gap: var(--s2); min-block-size: var(--tap); font-size: var(--fs-subhead); font-weight: 600; }
+.steuer-tage input { inline-size: 100%; min-inline-size: 0; block-size: var(--tap); margin: 0; accent-color: var(--akzent); }
+.satz { margin: var(--s1) 0; font-size: var(--fs-subhead); line-height: 1.3; min-block-size: 2.6em; }
+body[data-reiter="mehr"] .steuer { display: none; }
+
+/* Karte */
+body[data-reiter="karte"] { overflow: hidden; }
+body[data-reiter="karte"] .inhalt { block-size: 100dvh; display: flex; flex-direction: column; padding-block-end: calc(var(--leiste-hoehe) + var(--tabbar-unten) + var(--s2)); }
+#reiter-karte { flex: 1; min-block-size: 0; }
+.karte-huelle { position: relative; z-index: 0; block-size: 100%; min-block-size: 200px; border-radius: var(--r-kachel); overflow: hidden; }
+#karte { position: absolute; inset: 0; background: var(--bg-2); font-family: var(--font); }
+#karte .leaflet-tile { filter: saturate(.55) brightness(1.04); }
+@media (prefers-color-scheme: dark) { #karte .leaflet-tile { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.88) saturate(.45); } }
+#karte .leaflet-control-attribution { font-size: 0.6875rem; line-height: 1.4; background: color-mix(in srgb, var(--bg-2) 88%, transparent); color: var(--label); }
+#karte .leaflet-control-attribution a { color: var(--label); text-decoration: underline; }
+.marke { display: flex; align-items: center; justify-content: center; }
+.marke-punkt {
+  min-inline-size: 36px; block-size: 36px; padding: 0 6px; border-radius: 18px; display: flex; align-items: center; justify-content: center; position: relative;
+  background: var(--f); color: var(--ft); box-shadow: 0 0 0 2px var(--marke-rand), 0 2px 6px rgba(0,0,0,.35);
+  font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.marke-mehr { position: absolute; inset-block-start: -9px; inset-inline-end: -9px; min-inline-size: 18px; block-size: 18px; border-radius: 9px; padding: 0 3px; background: var(--label); color: var(--bg-2); font-size: 0.6875rem; line-height: 18px; text-align: center; }
+.marke-name {
+  position: absolute; inset-block-start: 42px; inset-inline-start: 50%; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  font-size: 0.75rem; font-weight: 600; line-height: 1.2; color: var(--label); padding: 0 4px; border-radius: 6px; background: color-mix(in srgb, var(--bg-2) 85%, transparent);
+}
+.marke-name.oben { inset-block-start: auto; inset-block-end: 52px; }
+.karte-alle { position: absolute; z-index: 500; inset-block-start: var(--s2); inset-inline-end: var(--s2); min-block-size: var(--tap); padding: 0 var(--s4); border-radius: var(--r-chip); font-size: var(--fs-subhead); font-weight: 600; background: var(--leiste-bg); }
+.legende { position: absolute; z-index: 500; inset-block-end: 24px; inset-inline-start: var(--s2); display: flex; align-items: center; padding: 4px 6px; border-radius: 10px; background: var(--leiste-bg); font-size: 0.6875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.legende span { min-inline-size: 26px; padding: 2px 3px; text-align: center; background: var(--f); color: var(--ft); }
+.legende span:first-child { border-radius: 6px 0 0 6px; } .legende span:last-of-type { border-radius: 0 6px 6px 0; }
+.legende b { margin-inline-start: 5px; font-weight: 600; }
+.karte-offline { position: absolute; z-index: 500; inset-block-start: var(--s2); inset-inline: var(--s2) 130px; margin: 0; padding: var(--s2) var(--s3); border-radius: var(--r-button); font-size: var(--fs-footnote); background: var(--leiste-bg); }
+
+/* Rangliste */
+.rang { list-style: none; margin: 0; padding: 0; background: var(--bg-2); border-radius: var(--r-kachel); overflow: hidden; }
+.rang li + li { border-top: 1px solid var(--trenner); }
+.rang button { inline-size: 100%; display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 2px var(--s3); align-items: center; padding: var(--s2) var(--s3); text-align: start; min-block-size: 76px; }
+.rang button:active { opacity: .6; }
+.rang button:focus-visible { outline-offset: -2px; }
+.rang-cm { grid-row: 1 / 3; block-size: 56px; border-radius: var(--r-button); display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--f); color: var(--ft); font-size: 1.375rem; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.rang-cm small { font-size: 0.6875rem; font-weight: 600; }
+.rang-kopf { display: flex; align-items: baseline; gap: var(--s2); min-inline-size: 0; }
+.rang-name { flex: 1; min-inline-size: 0; font-size: var(--fs-body); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rang-tal { flex: none; font-size: var(--fs-footnote); color: var(--nebentext); font-variant-numeric: tabular-nums; }
+.balken { display: block; inline-size: 100%; }
+.balken .an { fill: var(--balken); } .balken .aus { fill: var(--balken); opacity: .38; }
+.balken .grund { stroke: var(--nebentext); stroke-width: 1; opacity: .5; } .balken .jetzt { stroke: var(--label); stroke-width: 1; stroke-dasharray: 2 2; opacity: .7; }
+
+/* Gebiet */
+.g-ort { margin: 0 var(--s2) var(--s3); font-size: var(--fs-subhead); color: var(--nebentext); }
+.g-drei { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); margin-block-end: var(--s3); }
+.g-drei div { background: var(--f); color: var(--ft); border-radius: var(--r-button); padding: var(--s2); text-align: center; }
+.g-drei b { display: block; font-size: 1.75rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.g-drei b small { font-size: 0.9375rem; } .g-drei span { display: block; font-size: var(--fs-footnote); line-height: 1.25; }
+.kasten { background: var(--bg-2); border-radius: var(--r-kachel); padding: var(--s3); margin-block-end: var(--s3); }
+.kasten h3 { margin: 0 0 var(--s1); font-size: var(--fs-subhead); font-weight: 600; }
+.kasten-wert { margin: 0 0 var(--s2); font-size: var(--fs-subhead); font-variant-numeric: tabular-nums; min-block-size: 1.4em; }
+.balken-gross { touch-action: pan-y; cursor: crosshair; }
+.balken-gross text { font-size: 11px; fill: var(--label); } .balken-gross .gewaehlt { fill: var(--akzent); opacity: .35; }
+/* Tabelle wächst mit der Schriftgröße, aber nie über die Bildschirmbreite */
+.tg { font-variant-numeric: tabular-nums; --tg-fs: min(var(--fs-subhead), 4.1vw); }
+.tg summary, .tg-kopf, .tg-zeile { display: grid; grid-template-columns: minmax(0, 1fr) 1.9em 5.4em 2.7em 2.1em 2.9em 2.3em; gap: 4px; align-items: center; }
+.tg-kopf { font-size: var(--tg-fs); color: var(--nebentext); padding-block-end: 4px; text-align: center; } .tg-kopf span { font-size: max(11px, .72em); line-height: 1.15; } .tg-kopf span:first-child { text-align: start; }
+.tg details { border-top: 1px solid var(--trenner); }
+.tg summary { min-block-size: 48px; list-style: none; cursor: pointer; font-size: var(--tg-fs); text-align: center; white-space: nowrap; }
+.tg summary::-webkit-details-marker { display: none; }
+.tg summary > :first-child { text-align: start; line-height: 1.15; font-weight: 600; } .tg small { display: block; font-size: max(11px, .8em); font-weight: 400; color: var(--nebentext); }
+.tg .wsym { inline-size: 1.9em; block-size: 1.9em; display: block; }
+.tg-cm { background: var(--f); color: var(--ft); border-radius: 8px; min-block-size: 32px; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.tg-teile { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding-block-end: var(--s3); text-align: center; font-size: min(var(--fs-footnote), 3.4vw); }
+.tg-teile > div { background: var(--fuellung); border-radius: 8px; padding: 6px 2px; } .tg-teile b { display: block; font-size: 1.25em; }
+.zurueck > summary { min-block-size: var(--tap); display: flex; align-items: center; font-size: var(--fs-subhead); font-weight: 600; cursor: pointer; }
+.zurueck table { inline-size: 100%; border-collapse: collapse; font-size: var(--fs-subhead); font-variant-numeric: tabular-nums; }
+.zurueck td, .zurueck th { padding: 8px 4px; border-top: 1px solid var(--trenner); text-align: end; font-weight: 400; } .zurueck td:first-child, .zurueck th:first-child { text-align: start; } .zurueck thead th { font-size: var(--fs-footnote); color: var(--nebentext); border: 0; }
+.g-knoepfe { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.g-knoepfe .knopf-leise { margin: 0; text-decoration: none; flex: 1 1 auto; font-size: var(--fs-subhead); }
+
+/* Suche */
+#suche-liste > * { padding: 0 0 0 var(--s4); gap: 0; }
+.such-name { flex: 1; min-inline-size: 0; min-block-size: 56px; text-align: start; padding-block: var(--s1); } .such-name small, .zeile-text small { display: block; font-size: var(--fs-footnote); color: var(--nebentext); }
+.such-stern { inline-size: 56px; min-block-size: 56px; flex: none; color: var(--akzent); display: flex; align-items: center; justify-content: center; }
+.such-stern svg { inline-size: 26px; block-size: 26px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; } .such-stern[aria-pressed="true"] svg { fill: currentColor; }
+
+@media (max-width: 359px) { .tg summary, .tg-kopf { grid-template-columns: minmax(0, 1fr) 1.9em 5.2em 2.6em 2.8em 2em; } .tg .sonne { display: none; } }
+@media (min-width: 768px) {
+  .inhalt { max-inline-size: 1100px; margin-inline: auto; }
+  body:not([data-reiter="karte"]) .inhalt { max-inline-size: 760px; padding-block-end: calc(var(--leiste-hoehe) + var(--tabbar-unten) + var(--s6)); }
+  .blatt-inhalt { inline-size: 100%; max-inline-size: 760px; margin-inline: auto; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --kopf-ist: calc(var(--kopf-quer) + var(--safe-top)); }
+  .kopf { min-height: calc(var(--kopf-quer) + var(--safe-top)); }
+  body[data-reiter="karte"] .inhalt { flex-direction: row; gap: var(--s2); }
+  body[data-reiter="karte"] .steuer { flex: 0 0 250px; margin: 0; overflow-y: auto; }
+  body[data-reiter="karte"] .steuer-tage { grid-template-columns: 1fr; gap: 0; }
+}
