@@ -16,6 +16,7 @@ Alle Werte kommen aus Wettermodellen, auch „Gefallen“. Open-Meteo rechnet fe
 ## Farbige Karte und Veröffentlichung
 `.github/workflows/karten.yml` läuft viermal am Tag und bei jedem Push auf `main`: App zusammenstellen, Karten rechnen, beides auf GitHub Pages veröffentlichen. Die Karten liegen nur in der veröffentlichten App unter `karten/`, nicht im Git.
 - Modelle: ICON-D2 (2 km) für Gefallenes und die ersten 48 Stunden, dann ICON-EU (7 km) bis 5 Tage, dann ICON (13 km). Schneedichte wie bei den Zahlen.
+- Umrechnung auf die echte Geländehöhe (`tools/hoehe.gz`, rund 1 km): Temperatur um 0,65 °C je 100 m verschoben, daraus Schneeanteil und Dichte neu. Vergleich mit 60 SLF-Stationen, 22. bis 28.12.2026, ICON-EU: Summe 104 % statt 92 % der Messwerte; Stationen unter 2000 m Korrelation 0,72 statt 0,38; Stationen über 300 m höher als das Modell 84 % statt 61 %. Der mittlere Fehler je Tag blieb fast gleich (2,4 cm). Eine Woche, nur Schweiz.
 - Der DWD hält nur etwa einen Tag vor. „Gefallen“ wird darum seit dem 28.12.2026 in 3-Stunden-Stücken gesammelt; jeder Lauf übernimmt sie aus der laufenden App. Ist sie nicht erreichbar, bricht der Lauf ab, statt das Gesammelte zu verlieren.
 - Fällt der DWD aus, bleiben die alten Karten; neu Gesammeltes wird trotzdem gesichert. Nach 14 Stunden zeigt die App sie nicht mehr an und sagt das.
 - GitHub schaltet Zeitpläne nach 60 Tagen ohne Änderung im Projekt ab; dann unter „Actions“ wieder einschalten.

@@ -57,18 +57,30 @@ function flaeche(w, nz) { const aus = new Float32Array(N); for (let o = 0; o < N
 const WEITE = { 'icon-d2': 3.7, 'icon-eu': 11, icon: 22 }, netze = {};
 async function netzVon(modell, lauf) { return netze[modell] || (netze[modell] = (async () => netz(await feld(modell, 'CLAT', lauf, 0), await feld(modell, 'CLON', lauf, 0), WEITE[modell]))()); }
 
+// Umrechnung auf die echte Geländehöhe: Das Modell kennt nur geglättete Berge. Temperatur um 0,65 °C je 100 m verschieben,
+// danach den Schneeanteil des Niederschlags; die Niederschlagsmenge selbst bleibt, wie das Modell sie rechnet.
+let gelaende = null;
+function hoehen() { if (!gelaende) { const b = zlib.gunzipSync(fs.readFileSync(path.join(__dirname, 'hoehe.gz'))); if (b.length !== N) throw new Error('hoehe.gz passt nicht zur Karte'); gelaende = Float32Array.from(b, (v) => v * 20); } return gelaende; }
+const anteilSchnee = (t) => Math.max(0, Math.min(1, (2 - t) / 1.5));   // ab 2 °C Regen, bis 0,5 °C Schnee
+function verfeinern(schnee, regen, grad, modellhoehe, echt) {   // Liter, Liter, °C, m, m → { cm, l }
+  const p = schnee + regen; if (p <= 0) return { cm: 0, l: 0 };
+  const t = grad - 0.0065 * (echt - modellhoehe), a = Math.max(0, Math.min(1, schnee / p + anteilSchnee(t) - anteilSchnee(grad)));
+  return { cm: Schnee.neuschnee(p * a * 0.7, t), l: p * (1 - a) };
+}
+const modellhoehen = {};
+function hoeheVon(modell, lauf, nz) { return modellhoehen[modell] || (modellhoehen[modell] = (async () => flaeche(await feld(modell, 'HSURF', lauf, 0), nz))()); }
+
 // Aus den aufsummierten Feldern eines Laufs die Mengen zwischen zwei Zeitschritten: Schnee in cm, Regen in Litern
 async function abschnitte(modell, lauf, schritte, tun) {
-  const nz = await netzVon(modell, lauf); let vor = null;
+  const nz = await netzVon(modell, lauf), hm = await hoeheVon(modell, lauf, nz), echt = hoehen(); let vor = null;
   for (const h of schritte) {
     const [gsp, con, ges, t] = await Promise.all(FELDER.map((f) => feld(modell, f, lauf, h)));
     if (vor) {
-      const cm = new Float32Array(gsp.length), l = new Float32Array(gsp.length);
-      for (let i = 0; i < gsp.length; i++) {
-        const wasser = Math.max(0, gsp[i] + con[i] - vor.gsp[i] - vor.con[i]) || 0;
-        cm[i] = Schnee.neuschnee(wasser * 0.7, (t[i] + vor.t[i]) / 2 - 273.15); l[i] = Math.max(0, ges[i] - vor.ges[i] - wasser) || 0;
-      }
-      await tun({ von: lauf + vor.h * STD, bis: lauf + h * STD, cm: flaeche(cm, nz), l: flaeche(l, nz) });
+      const w = new Float32Array(gsp.length), l = new Float32Array(gsp.length), g = new Float32Array(gsp.length);
+      for (let i = 0; i < gsp.length; i++) { w[i] = Math.max(0, gsp[i] + con[i] - vor.gsp[i] - vor.con[i]) || 0; l[i] = Math.max(0, ges[i] - vor.ges[i] - w[i]) || 0; g[i] = (t[i] + vor.t[i]) / 2 - 273.15; }
+      const W = flaeche(w, nz), L = flaeche(l, nz), T = flaeche(g, nz);
+      for (let o = 0; o < N; o++) { const r = verfeinern(W[o], L[o], T[o], hm[o], echt[o]); W[o] = r.cm; L[o] = r.l; }
+      await tun({ von: lauf + vor.h * STD, bis: lauf + h * STD, cm: W, l: L });
     }
     vor = { h, gsp, con, ges, t };
   }
@@ -141,5 +153,5 @@ async function los(ziel, adresse) {
   catch (e) { if (!ix.karten.length) throw e; console.log('::warning::Karten nicht erneuert, die alten bleiben, Gesammeltes ist dabei: ' + e.message); }
   fs.writeFileSync(path.join(ziel, 'index.json'), JSON.stringify(ix));
 }
-module.exports = { los, G, N, plan, dazu, anteil, vollstaendig, packen, auspacken, stueckPacken, stueckLesen, png, netz, flaeche };
+module.exports = { hoehen, verfeinern, los, G, N, plan, dazu, anteil, vollstaendig, packen, auspacken, stueckPacken, stueckLesen, png, netz, flaeche };
 if (require.main === module) los(process.argv[2], process.argv[3]).catch((e) => { console.error(e.message); process.exit(1); });

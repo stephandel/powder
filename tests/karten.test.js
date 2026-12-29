@@ -36,3 +36,14 @@ test('Kartenverzeichnis fehlt: nur eine App vor Build 5 gilt als erster Lauf, so
     const e = await K.los(fs.mkdtempSync(path.join(os.tmpdir(), 'powder-')), 'http://app/').catch((x) => x); return { e, dwd: rufe.some((u) => u.includes('dwd.de')) }; };
   try { const alt = await probe(4), neu = await probe(5); assert.equal(alt.dwd, true); assert.equal(neu.dwd, false); assert.match(neu.e.message, /Schutz des Gesammelten/); } finally { global.fetch = echt; }
 });
+test('Umrechnung auf echte Geländehöhe: Menge bleibt, oben mehr Schnee, unten Regen', () => {
+  const f = (h) => K.verfeinern(5, 5, 1.25, 1500, h), wasser = (r, t) => r.cm / S.neuschnee(0.7, t) + r.l;
+  const gleich = f(1500), oben = f(2500), unten = f(500);
+  assert.ok(Math.abs(gleich.l - 5) < 1e-6); assert.equal(oben.l, 0); assert.ok(oben.cm > gleich.cm * 2); assert.equal(unten.cm, 0); assert.ok(Math.abs(unten.l - 10) < 1e-6);
+  assert.ok(Math.abs(wasser(gleich, 1.25) - 10) < 1e-6 && Math.abs(wasser(oben, 1.25 - 6.5) - 10) < 1e-6); assert.deepEqual(K.verfeinern(0, 0, -5, 0, 2000), { cm: 0, l: 0 });
+  const kalt = K.verfeinern(4, 0, -12, 2000, 1500); assert.equal(kalt.l, 0);
+});
+test('Geländehöhen passen zur Karte: Zugspitze hoch, München niedrig', () => {
+  const h = K.hoehen(), my = (a) => Math.asinh(Math.tan(a * Math.PI / 180)), G = K.G, wo = (la, lo) => h[Math.floor((my(G.n) - my(la)) / (my(G.n) - my(G.s)) * G.h) * G.b + Math.floor((lo - G.w) / (G.e - G.w) * G.b)];
+  assert.ok(wo(47.413, 10.986) > 1900, String(wo(47.413, 10.986))); assert.ok(Math.abs(wo(48.137, 11.575) - 520) <= 40, String(wo(48.137, 11.575))); assert.ok(wo(47.19, 12.685) > 2300);
+});
