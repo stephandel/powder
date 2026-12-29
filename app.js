@@ -331,19 +331,42 @@
   });
   $('mehr-zurueck').addEventListener('click', function () { aufAnfang(); zeigen(); $('mehr-meldung').textContent = 'Zeitraum und Karte stehen wieder auf Anfang.'; });
 
+  // ---------- Selbst aktualisieren ----------
+  // Eine neue Fassung liegt nach dem Öffnen bereit, die Seite selbst ist dann noch die alte. Neu geladen wird nur kurz nach dem
+  // Öffnen (oder nach über 5 Minuten Pause) und nur, solange niemand etwas angetippt hat; höchstens einmal in 10 Minuten.
+  var sw = navigator.serviceWorker, hatteFassung = !!(sw && sw.controller), neueFassung = false, beruehrt = false, offenSeit = Date.now(), MERK = 'powder-neu-geladen';
+  function gemerkt() { try { return JSON.parse(sessionStorage.getItem(MERK)) || {}; } catch (e) { return {}; } }
+  function neuLaden() {
+    var her = Date.now() - gemerkt().zeit; if (her >= 0 && her < 600e3) return false;
+    try { sessionStorage.setItem(MERK, JSON.stringify({ zeit: Date.now(), wahl: wahl })); } catch (e) { return false; }   // ohne Merkzettel keine Bremse, also lieber nicht
+    location.reload(); return true;
+  }
+  function wahlHolen() {   // Zeitraum und Karte über das Neuladen retten, genau einmal
+    var m = gemerkt(), w = m.wahl; if (!w) return;
+    try { sessionStorage.setItem(MERK, JSON.stringify({ zeit: m.zeit })); } catch (e) { }
+    if (Date.now() - m.zeit < 60e3) { wahl.art = w.art; wahl.tage = w.tage; wahl.tag = w.tag; }
+  }
+  ['pointerdown', 'keydown', 'wheel'].forEach(function (x) { window.addEventListener(x, function () { beruehrt = true; }, { capture: true, passive: true }); });
+  if (sw) sw.addEventListener('controllerchange', function () {
+    if (!hatteFassung) { hatteFassung = true; return; }   // allererster Besuch: nichts Altes da
+    neueFassung = true;
+    if (!document.hidden && !beruehrt && !stapel.length && Date.now() - offenSeit < 20e3) neuLaden();
+  });
+  function nachFassungSehen() { if (sw) sw.register('sw.js', { updateViaCache: 'none' }).then(function (reg) { if (reg && reg.update) return reg.update(); }).catch(function () { }); }
+
   // Nach über 5 Minuten Pause zur Karte zurück, nach über 3 Stunden auch die Auswahl auf Anfang
   var wegSeit = 0;
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { wegSeit = Date.now(); return; }
     var weg = wegSeit ? Date.now() - wegSeit : 0; wegSeit = 0;
     if (weg > 3 * 3600e3) aufAnfang();
+    if (weg > 300e3) { beruehrt = false; offenSeit = Date.now(); if (neueFassung && neuLaden()) return; }
     if (weg > 300e3) { if (stapel.length) zurueck(stapel.length); reiterZeigen('karte'); } else zeigen();
-    laden();
+    laden(); nachFassungSehen();
   });
   window.addEventListener('online', function () { laden(); });
   setInterval(function () { if (!document.hidden) { zeigen(); laden(); } }, 600e3);
 
   if (history.state && history.state.blatt) history.replaceState(null, '');
-  reiterZeigen('karte'); laden();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
+  wahlHolen(); reiterZeigen('karte'); laden(); nachFassungSehen();
 })();

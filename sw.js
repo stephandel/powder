@@ -1,6 +1,6 @@
 /* sw.js – Service Worker: Hülle der App offline bereithalten. Die Build-Nummer erhöht tools/bauen.js.
    Unter stephandel.github.io liegen mehrere Apps: es werden nur Zwischenspeicher mit „powder-“ gelöscht. */
-const BUILD = 10;
+const BUILD = 11;
 const CACHE = 'powder-' + BUILD;
 const KARTEN = 'powder-karten';   // Farbflächen: neueste aus dem Netz, sonst die zuletzt geladenen
 const HUELLE = ['./', 'index.html', 'base.css', 'tokens.css', 'app.css', 'powder.css', 'lib/leaflet.css', 'symbole.js', 'ikonen.js', 'lib/leaflet.min.js',

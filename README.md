@@ -8,6 +8,7 @@ Web-App fürs Snowboarden: Wo ist in den letzten 1 bis 14 Tagen wie viel Neuschn
 - `gebiete.js`: 20 Startgebiete und ein Katalog aller benannten Gebiete mit Liften.
 - `flaeche.js` färbt die Schneefläche der Karte. Die Bilder dazu rechnet `tools/karten.js` aus Modelldaten des DWD (`tools/grib.js` entpackt sie).
 - `sw.js` hält die App offline bereit. Vor jeder Veröffentlichung `node tools/bauen.js` ausführen (erhöht die Build-Nummer).
+- Neue Fassungen lädt die App selbst (`app.js`, „Selbst aktualisieren“, ab Build 11): kurz nach dem Öffnen oder nach über 5 Minuten Pause, nie nach einem Tipp und höchstens einmal in 10 Minuten.
 - Gestaltung (`base.css`, `tokens.css`, `app.css`, `symbole.js`, `ikonen.js`) stammt aus der App Wetterlage.
 
 ## Schneemengen

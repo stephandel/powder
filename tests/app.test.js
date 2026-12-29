@@ -10,7 +10,8 @@ const Karten = require('../tools/karten.js'), GR = Karten.G, JETZT = Math.floor(
 const INDEX = (alter) => JSON.stringify({ stand: JETZT - alter * 3600, grenzen: GR, stuecke: [], karten: Karten.plan(JETZT).filter((k) => k.art !== 'gefallen' || k.n < 3).map((k) => ({ ...k, datei: k.art + '-' + k.n + '.png' })) });
 const ORT = (id, o) => ({ [id]: { name: 'Teststation', hoehe: 2205, km: 8, cm: 143, zeit: JETZT - 1800, bis: JETZT + 80000, quelle: 'tirol', ...o } });
 const STATIONEN = JSON.stringify({ stand: JETZT - 3600, gebiete: { ...ORT('lech'), ...ORT('titlis', { name: '<b>Lange-Stationsbezeichnung</b> am Gletscher', km: 0, quelle: 'slf' }), ...ORT('feldberg', { cm: 30, zeit: JETZT - 170000, bis: JETZT + 9000, tag: true, quelle: 'dwd' }), ...ORT('laax', { bis: JETZT - 60 }) } });
-const srv = http.createServer((q, r) => { let p = new URL(q.url, U).pathname; if (p === '/') p = '/index.html'; if (p === '/karten/stationen.json') { r.writeHead(200); return r.end(STATIONEN); } if (p.startsWith('/karten/')) { r.writeHead(200); return r.end(p.endsWith('.json') ? INDEX(2) : KARTE); } try { const b = fs.readFileSync(path.join(W, p)); r.writeHead(200, { 'content-type': T[path.extname(p)] || 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); } });
+let fassung = 0;   // Tests zur Aktualisierung: diese Build-Nummer ausliefern
+const srv = http.createServer((q, r) => { let p = new URL(q.url, U).pathname; if (p === '/') p = '/index.html'; if (p === '/karten/stationen.json') { r.writeHead(200); return r.end(STATIONEN); } if (p.startsWith('/karten/')) { r.writeHead(200); return r.end(p.endsWith('.json') ? INDEX(2) : KARTE); } try { let b = fs.readFileSync(path.join(W, p)); if (fassung && (p === '/sw.js' || p === '/version.js')) b = String(b).replace(/(BUILD = |build: )\d+/, '$1' + fassung); r.writeHead(200, { 'content-type': T[path.extname(p)] || 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); } });
 const LAWINEN = (o = {}) => { const ms = JETZT * 1000, b = (regionen, stufen, x) => ({ von: ms - 3600e3, bis: ms + 3600e3, regionen, stufen, probleme: ['wind_slab', 'persistent_weak_layers'], ...x });
   return { jetzt: ms, quellen: { tirol: { am: ms - 60e3, versuch: ms, berichte: [b(['AT-07-23-02'], [{ s: 2, ab: null, unter: 2400, zeit: '' }, { s: 3, ab: 2400, unter: null, zeit: '' }])] }, slf: { am: ms - 60e3, versuch: ms, berichte: [b(['CH-5124'], [{ s: 4, ab: null, unter: null, zeit: '' }])] }, salzburg: { am: ms - 4 * 3600e3, versuch: ms, berichte: [b(['AT-05-10'], [{ s: 1, ab: null, unter: null, zeit: '' }])] }, ...o } }; };
 let gut = 0, schlecht = 0, b;
@@ -221,6 +222,33 @@ async function einTest(name, f, opt, init) {
     const d = await dienst(c); await fertig(p); await mehr(p); await p.tap('#m-an'); await warte(p, () => /gesperrt/.test(document.getElementById('m-hinweis').textContent)); assert.equal(await p.isVisible('#m-an'), false); assert.equal(d.wahlen().length, 0);
     const c2 = await b.newContext({ viewport: { width: 402, height: 874 }, serviceWorkers: 'block' }); await dienst(c2); const q = await c2.newPage(); await q.route((u) => u.hostname !== 'localhost' && !u.hostname.endsWith('workers.dev'), (r) => r.abort()); await q.addInitScript('delete window.PushManager; delete window.Notification'); await q.goto(U); await q.click('#tab-mehr'); await q.waitForFunction(() => /Home-Bildschirm/.test(document.getElementById('m-hinweis').textContent), null, { timeout: 8000 }); assert.equal(await q.isVisible('#m-an'), false); await c2.close();
   }, {}, HANDY('denied'));
+  // Selbst aktualisieren: alte Fassung 900 eingerichtet, dann liegt eine neue auf dem Server
+  const eingerichtet = async (p) => { await fertig(p); await warte(p, () => navigator.serviceWorker.controller); await warte(p, async () => (await navigator.serviceWorker.getRegistration()).active.state === 'activated'); };
+  const build = (p) => p.evaluate(() => PW_VERSION.build), istBuild = (p, n) => warte(p, (x) => window.PW_VERSION && PW_VERSION.build === x, n);
+  const uebernommen = (p, n) => warte(p, async (x) => (await caches.keys()).filter((k) => /^powder-\d/.test(k)).join() === 'powder-' + x, n);
+  const wegSein = async (p, ms) => { await p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await p.clock.fastForward(ms); await p.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }); };
+  // Steuert der Service Worker die Seite, fängt Playwright fremde Anfragen nicht mehr ab: hier antwortet die Seite selbst, nichts geht ins echte Netz
+  const zaehler = `sessionStorage.setItem('t-starts', +(sessionStorage.getItem('t-starts') || 0) + 1);
+    (() => { const F = ${JSON.stringify({ berg: F.berg, tal: F.tal })}, L = ${JSON.stringify(LAWINEN())}, echt = window.fetch.bind(window), j = (x) => Promise.resolve(new Response(JSON.stringify(x), { status: 200 }));
+    window.fetch = (a, o) => { const u = new URL(a.url || a, location.href); if (u.origin === location.origin) return echt(a, o); if (u.pathname === '/api/lawinen') return j(L); if (u.hostname !== 'api.open-meteo.com') return Promise.reject(new TypeError('kein Netz im Test'));
+      const n = u.searchParams.get('latitude').split(',').length, q = u.searchParams.has('daily') ? F.berg : F.tal; return j(n === 1 ? q[4] : Array.from({ length: n }, (_, i) => q[i % 20])); }; })()`, starts = (p) => p.evaluate(() => +sessionStorage.getItem('t-starts'));
+  const SW = { serviceWorkers: 'allow' };
+  await Promise.all(laufend); fassung = 900;
+  await test('Aktualisieren: erster Besuch lädt nicht neu; neue Fassung kommt beim nächsten Öffnen von selbst, genau einmal', async (p) => {
+    await eingerichtet(p); await p.waitForTimeout(600); assert.equal(await starts(p), 1); fassung = 901; await p.reload(); await istBuild(p, 901); await fertig(p); await p.waitForTimeout(800); assert.equal(await starts(p), 3);
+    fassung = 902; await p.reload(); await uebernommen(p, 902); await p.waitForTimeout(800); assert.equal(await starts(p), 4, 'zweites Neuladen innerhalb von 10 Minuten');
+  }, SW, zaehler, true);
+  await Promise.all(laufend); fassung = 900;
+  await test('Aktualisieren: wer gerade liest, wird nicht gestört; nach über 5 Minuten Pause neue Fassung, Auswahl bleibt', async (p) => {
+    await eingerichtet(p); await p.$eval('#tage', (e) => { e.value = 5; e.dispatchEvent(new Event('input')); }); await p.tap('#tab-liste'); await p.tap('[data-id=hintertux]'); fassung = 901; await wegSein(p, 60e3); await uebernommen(p, 901); await p.waitForTimeout(500);
+    assert.equal(await build(p), 900); assert.ok(await p.isVisible('#blatt-gebiet')); await wegSein(p, 60e3); await p.waitForTimeout(300); assert.equal(await build(p), 900);
+    await wegSein(p, 360e3); await istBuild(p, 901); await fertig(p); assert.equal(await p.textContent('#tage-text'), 'Nächste 5 Tage'); assert.equal(await p.isVisible('#blatt-gebiet'), false); assert.equal(await starts(p), 2);
+  }, SW, zaehler, true);
+  await Promise.all(laufend); fassung = 900;
+  await test('Aktualisieren: aus dem Hintergrund geholt, neue Fassung erst danach da: lädt sofort; nach 3 Stunden Auswahl auf Anfang', async (p) => {
+    await eingerichtet(p); await p.$eval('#tage', (e) => { e.value = 5; e.dispatchEvent(new Event('input')); }); await p.tap('#tab-liste'); fassung = 901; await wegSein(p, 4 * 3600e3); await istBuild(p, 901); await warte(p, () => document.getElementById('tage-text').textContent === 'Nächste 3 Tage');
+  }, SW, zaehler, true);
+  await Promise.all(laufend); fassung = 0;
   await test('Service Worker: App startet ohne Netz und lässt fremde Speicher in Ruhe', async (p, st, c) => {
     await p.evaluate(async () => { await caches.open('wetterlage-8'); await caches.open('powder-alt'); await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; });
     await warte(p, () => navigator.serviceWorker.controller); await p.reload(); await fertig(p); await flaeche(p); await warte(p, async () => (await (await caches.open('powder-karten')).keys()).length === 2);
