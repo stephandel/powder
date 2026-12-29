@@ -1,5 +1,6 @@
 // worker.js – Mitteilungs-Dienst von Powder (Cloudflare Worker + Durable Object). Prüft je Gerät einmal am Tag zur gewählten Uhrzeit, ob in einem seiner
 // Gebiete in den nächsten 24 Stunden mindestens die gewählte Menge Neuschnee fällt, und schickt dann eine Mitteilung.
+// Dazu holt er die amtlichen Lawinenberichte (lawinen.mjs) und gibt sie verkleinert an die App weiter.
 // Gespeichert wird je Gerät: Push-Adresse mit Schlüsseln, Menge, Uhrzeit, Gebiete und eine zufällige Kennung. Sonst nichts über den Menschen.
 // Öffentlich erreichbar, darum: nur Aufrufe von der Seite der App (Herkunft), Obergrenze der Geräte, Bremse je Anschluss (Cloudflare, ohne eigene Speicherung).
 // Muster: Bibliothek module/mitteilungen (M217) und Rauhnächte/server/worker.js.
@@ -8,6 +9,7 @@ import { speicherObjekt } from './mitteilungen/speicher-objekt.js';
 import { mitteilungsRouten, gleich, API } from './mitteilungen/mitteilungen-routen.js';
 import { ortsZeit, imFenster, faelligeSenden, weckerStellen, weckerLauf } from './mitteilungen/zeitplan.js';
 import { GRENZEN } from './mitteilungen/mitteilungen-kern.js';
+import { auffrischen } from './lawinen.mjs';
 import { pruefeWahl, abrufAdresse, reihen, nachricht, FENSTER, START } from './regeln.mjs';
 
 const json = (status, daten) => new Response(JSON.stringify(daten), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -19,7 +21,7 @@ export class Schneemelder extends DurableObject {
     super(ctx, env);
     this.mt = speicherObjekt(ctx.storage, { maxAbos: 1000 }); this.werte = new Map();
     this.routen = mitteilungsRouten({ speicher: this.mt, env, appName: 'Powder', gruppeGueltig: (g) => typeof g === 'string' && GERAET.test(g), zahl: 1, probeText: () => 'So meldet sich Powder, wenn viel Neuschnee kommt.' });
-    ctx.blockConcurrencyWhile(async () => { this.testUhr = this.test ? (await ctx.storage.get('testUhr')) || null : null; await weckerStellen(ctx.storage, TAKT); });
+    ctx.blockConcurrencyWhile(async () => { this.testUhr = this.test ? (await ctx.storage.get('testUhr')) || null : null; this.lawinen = (await ctx.storage.get('lawinen')) || {}; await weckerStellen(ctx.storage, TAKT); });
   }
   get test() { return this.env.MITTEILUNGEN_TESTBETRIEB === '1'; }
   jetzt() { return this.testUhr || Date.now(); }
@@ -35,7 +37,16 @@ export class Schneemelder extends DurableObject {
     return this.werte;
   }
 
-  async alarm() { await weckerLauf(this.ctx.storage, TAKT, () => this.pruefen()); }
+  // Lawinenberichte: höchstens ein Abruf zugleich; auffrischen entscheidet selbst, was fällig ist
+  lawinenHolen() {
+    return this.lawinenLauf ||= (async () => {
+      const neu = await auffrischen(this.lawinen, this.jetzt(), fetch, this.test ? this.env.LAWINEN_BASIS : undefined);
+      if (neu !== this.lawinen) { this.lawinen = neu; await this.ctx.storage.put('lawinen', neu); }
+    })().finally(() => { this.lawinenLauf = null; });
+  }
+  async alarm() {   // beides unabhängig: ein Fehler beim einen hält das andere nicht auf
+    await weckerLauf(this.ctx.storage, TAKT, async () => { for (const r of await Promise.allSettled([this.pruefen(), this.lawinenHolen()])) if (r.status === 'rejected') console.error('Fehler im Wecker:', r.reason?.message); });
+  }
   async pruefen() {
     const ms = this.jetzt(), ort = ortsZeit(ms), datum = ort.slice(0, 10), st = this.ctx.storage;
     const abos = await this.mt.abosVon(null), wahlen = await st.list({ prefix: WAHL }), geprueft = await st.list({ prefix: GEPRUEFT });
@@ -67,6 +78,10 @@ export class Schneemelder extends DurableObject {
     const pfad = new URL(request.url).pathname.slice(1), kopf = request.headers;
     await weckerStellen(this.ctx.storage, TAKT);
     if (pfad.startsWith(API)) return this.routen(request, { pfad: pfad.slice(API.length), start: this.env.MITTEILUNGEN_START });
+    if (pfad === 'api/lawinen' && request.method === 'GET') {
+      if (!Object.keys(this.lawinen).length) try { await this.lawinenHolen(); } catch (e) { console.error('Lawinen:', e.message); }
+      return json(200, { jetzt: this.jetzt(), quellen: this.lawinen });
+    }
     if (request.method !== 'POST') return json(404, { fehler: 'Unbekannt.' });
     if (!(kopf.get('content-type') || '').startsWith('application/json')) return json(415, { fehler: 'Bitte als JSON senden.' });
     const roh = await request.text(); let e = null; if (roh.length > 6000) return json(413, { fehler: 'Anfrage zu groß.' });
@@ -83,6 +98,7 @@ export class Schneemelder extends DurableObject {
       try { const w = await this.wetter(START); return json(200, { gebiete: w.size, geraete: (await this.mt.abosVon(null)).length, nachricht: nachricht({ schwelle: 1, gebiete: START }, w, this.jetzt() / 1000) }); } catch (f) { return json(502, { fehler: f.message }); }
     }
     if (this.test && pfad === 'api/test/uhr') { this.testUhr = e.jetzt; this.werte.clear(); await this.ctx.storage.put('testUhr', e.jetzt); return json(200, {}); }
+    if (this.test && pfad === 'api/test/lawinen') { await this.lawinenHolen(); return json(200, {}); }
     if (this.test && pfad === 'api/test/lauf') { let raus; try { raus = await this.pruefen(); } catch (f) { raus = f.message; } return json(200, { raus, wahlen: Object.fromEntries(await this.ctx.storage.list({ prefix: WAHL })) }); }
     return json(404, { fehler: 'Unbekannt.' });
   }

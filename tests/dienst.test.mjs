@@ -7,7 +7,10 @@ let cm = 30, kaputt = false, abrufe = 0;
 const wetter = http.createServer((q, r) => { abrufe++; if (kaputt) { r.writeHead(429); return r.end('{}'); } const u = new URL(q.url, 'http://x'), n = u.searchParams.get('latitude').split(',').length, t0 = Date.UTC(2026, 11, 29) / 1000;
   r.end(JSON.stringify(Array.from({ length: n }, (_, i) => ({ hourly: { time: Array.from({ length: 96 }, (_, k) => t0 + k * 3600), snowfall: Array(96).fill(Math.max(0, cm - i) / 24 * 0.7 * (67.92 + 51.25 * Math.exp(-10 / 2.59)) / 100), temperature_2m: Array(96).fill(-10) } })))); });
 await new Promise((r) => wetter.listen(PORT + 2, '127.0.0.1', r)); const push = await starteEmpfaenger(PORT + 1, { vapidOeffentlich: vapid.publicKey });
-const k = JSON.parse(readFileSync(path.join(W, 'server/wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, '')); k.main = path.join(W, 'server/worker.js'); Object.assign(k.vars, { VAPID_PUBLIC_KEY: vapid.publicKey, HERKUNFT: H, WETTER_BASIS: `http://127.0.0.1:${PORT + 2}`, MITTEILUNGEN_TESTBETRIEB: '1' });
+let lawAus = false; const lawBericht = (n) => readFileSync(path.join(W, 'tests/fixturen/lawinen', n + '.json'));
+const lawinen = http.createServer((q, r) => { if (lawAus) { r.writeHead(500); return r.end(); } const n = q.url.includes('caaml/de') ? 'slf' : !q.url.includes('2026-12-29') ? '' : q.url.includes('AT-07') ? 'tirol' : 'salzburg'; if (!n) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': 'application/json' }); r.end(lawBericht(n)); });
+await new Promise((r) => lawinen.listen(PORT + 4, '127.0.0.1', r));
+const k = JSON.parse(readFileSync(path.join(W, 'server/wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, '')); k.main = path.join(W, 'server/worker.js'); Object.assign(k.vars, { VAPID_PUBLIC_KEY: vapid.publicKey, HERKUNFT: H, WETTER_BASIS: `http://127.0.0.1:${PORT + 2}`, LAWINEN_BASIS: `http://127.0.0.1:${PORT + 4}`, MITTEILUNGEN_TESTBETRIEB: '1' });
 writeFileSync(path.join(tmp, 'wrangler.json'), JSON.stringify(k)); writeFileSync(path.join(tmp, 'test.env'), `VAPID_PRIVATE_KEY=${vapid.privateKey}\nMITTEILUNGEN_VERWALTUNG=${GEHEIM}\n`, { mode: 0o600 });
 const p = spawn(WR, ['dev', '--config', path.join(tmp, 'wrangler.json'), '--port', String(PORT), '--ip', '127.0.0.1', '--inspector-port', String(PORT + 3), '--persist-to', path.join(tmp, 'z'), '--env-file', path.join(tmp, 'test.env'), '--show-interactive-dev-session=false'], { cwd: tmp, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1', NO_COLOR: '1' } });
 let aus = ''; p.stdout.on('data', (x) => aus += x); p.stderr.on('data', (x) => aus += x); const ende = new Promise((f) => p.on('exit', f));
@@ -51,6 +54,12 @@ try {
     const s = await an(5, wahl(20)); assert.equal((await ruf('POST', 'mitteilungen/probe', { endpoint: s.endpoint, auth: s.keys.auth })).s, 200); assert.equal(push.an('g5')[0].nutzlast.notification.title, 'Probe-Mitteilung');
     assert.equal((await ruf('DELETE', 'mitteilungen/abo', { endpoint: s.endpoint, auth: 'x'.repeat(22) })).s, 403); assert.equal((await ruf('DELETE', 'mitteilungen/abo', { endpoint: s.endpoint, auth: s.keys.auth })).s, 200); assert.equal((await lauf()).wahlen['wahl:' + id(5)], undefined);
   });
+  await test('Lawinenberichte: nur für die App; bei Ausfall bleibt der letzte Stand mit seinem alten Abrufzeitpunkt', async () => {
+    const lw = async (t) => { await uhr(t); await ruf('POST', 'test/lawinen', {}); return (await ruf('GET', 'lawinen')).d; };
+    const a = await lw('2026-12-29T10:00'), t = Date.parse('2026-12-29T10:00+01:00'); assert.deepEqual(Object.keys(a.quellen).sort(), ['salzburg', 'slf', 'tirol']); for (const q of Object.values(a.quellen)) { assert.equal(q.am, t); assert.ok(q.berichte.length); } assert.equal(a.jetzt, t);
+    assert.equal((await ruf('GET', 'lawinen', null, { origin: 'https://boese.example' })).s, 403);
+    lawAus = true; const b = await lw('2026-12-29T11:00'); assert.equal(b.quellen.tirol.am, t); assert.ok(b.quellen.tirol.berichte.length); lawAus = false; assert.equal((await lw('2026-12-29T11:05')).quellen.tirol.am, t + 65 * 60e3);
+  });
   await test('Bremse: ein Anschluss kommt nicht über 20 Schreibzugriffe je Minute hinaus, ein anderer geht weiter', async () => {
     const s = []; for (let i = 0; i < 45; i++) s.push((await ruf('POST', 'wahl', {})).s); assert.equal(s[0], 400); assert.ok(s.includes(429)); assert.ok(s.filter((x) => x === 400).length <= 40); ip++; assert.equal((await ruf('POST', 'wahl', {})).s, 400);
   });
@@ -60,4 +69,4 @@ try {
   });
   assert.deepEqual(push.fehler, []);
 } catch (e) { schlecht++; console.log('ABBRUCH ' + e.message); }
-p.kill(); await ende; await push.stopp(); wetter.close(); wetter.closeAllConnections(); rmSync(tmp, { recursive: true, force: true }); console.log(`${gut} bestanden, ${schlecht} fehlgeschlagen`); process.exit(schlecht ? 1 : 0);
+p.kill(); await ende; await push.stopp(); wetter.close(); wetter.closeAllConnections(); lawinen.close(); lawinen.closeAllConnections(); rmSync(tmp, { recursive: true, force: true }); console.log(`${gut} bestanden, ${schlecht} fehlgeschlagen`); process.exit(schlecht ? 1 : 0);

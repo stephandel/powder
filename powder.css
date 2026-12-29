@@ -111,6 +111,15 @@ body[data-reiter="karte"] .inhalt { block-size: 100dvh; display: flex; flex-dire
 .g-drei b small { font-size: 0.9375rem; } .g-drei span { display: block; font-size: var(--fs-footnote); line-height: 1.25; }
 .kasten { background: var(--bg-2); border-radius: var(--r-kachel); padding: var(--s3); margin-block-end: var(--s3); }
 .kasten h3 { margin: 0 0 var(--s1); font-size: var(--fs-subhead); font-weight: 600; }
+.law-text { margin: 0; font-size: var(--fs-footnote); line-height: 1.4; overflow-wrap: anywhere; } .law-text a { color: inherit; text-decoration: underline; }
+.law-band { list-style: none; margin: var(--s2) 0; padding: 0; border-radius: var(--r-button); }
+.law-band li { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); gap: 0 var(--s3); align-items: center; } .law-band li + li { margin-block-start: 2px; }
+.law-band b { display: flex; align-items: center; justify-content: center; align-self: stretch; min-block-size: 2.75rem; font-size: 1.5rem; background: var(--l); color: var(--lt); }
+.law-band li:first-child b { border-start-start-radius: 12px; border-start-end-radius: 12px; } .law-band li:last-child b { border-end-start-radius: 12px; border-end-end-radius: 12px; }
+.law-band span { font-size: var(--fs-subhead); line-height: 1.25; } .law-band small { display: block; font-size: var(--fs-footnote); color: var(--nebentext); }
+.law-link { display: flex; align-items: center; min-block-size: var(--tap); margin-block-end: calc(-1 * var(--s2)); font-size: var(--fs-subhead); font-weight: 600; color: var(--akzent); }
+/* Farben der europäischen Lawinengefahrenskala (EAWS); Stufe 5 schwarz mit weißer Zahl */
+[data-law="1"] { --l: #CCFF66; --lt: #000; } [data-law="2"] { --l: #FFFF00; --lt: #000; } [data-law="3"] { --l: #FF9900; --lt: #000; } [data-law="4"] { --l: #FF0000; --lt: #000; } [data-law="5"] { --l: #000; --lt: #fff; }
 .liegt > div { display: flex; align-items: center; gap: var(--s3); }
 .liegt-cm { margin: 0; flex: none; font-size: 1.75rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; } .liegt-cm small { font-size: 0.9375rem; }
 .liegt-ort { margin: 0; min-inline-size: 0; overflow-wrap: anywhere; font-size: var(--fs-footnote); line-height: 1.35; }

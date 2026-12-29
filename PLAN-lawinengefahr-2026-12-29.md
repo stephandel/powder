@@ -1,6 +1,6 @@
 # Plan: Lawinengefahr in Powder
 
-Stand 29.12.2026. Nur Entwurf, am App-Code nichts geändert. Wartet auf Stephans Okay.
+Stand 29.12.2026: Schritte 1 bis 3 (Kasten im Gebiet) gebaut, Stephans Ja zum Hochladen bei Grün liegt vor. Offen: 4 (Übersicht) und 5 (Karte). Endgültige Regeln stehen im README.
 Bilder: `entwuerfe/lawinen-2026-12-29/entwurf-lawinen.png` und `entwurf-lawinen-sonderfaelle.png` (nur auf diesem Mac, nicht im Git).
 
 ## Ziel

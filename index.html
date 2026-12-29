@@ -94,12 +94,13 @@
       <p>Die Farbfläche auf der Karte kommt vom Deutschen Wetterdienst und wird viermal am Tag neu gerechnet, die Zahlen kommen von Open-Meteo. Beide können voneinander abweichen: Die Fläche zeigt die mittlere Geländehöhe von etwa einem Kilometer Umkreis, die Zahl gilt für die Bergstation. Ab dem dritten Tag stammt der Niederschlag aus einem gröberen Modell.</p>
       <p>Die Fläche für „Gefallen“ wird seit dem 28.12.2026 gesammelt und reicht darum anfangs nicht 14 Tage zurück. Sie reicht 7 Tage voraus.</p>
       <p>Ab dem achten Tag ist die Vorhersage nur ein grober Trend.</p>
-      <p>Diese App sagt nichts über Lawinengefahr. Dafür gilt der Lawinenlagebericht der Region.</p>
+      <p>Die Lawinengefahr im Gebiet ist die amtliche Stufe der Warnregion, nichts davon rechnet die App selbst. Reicht ein Gebiet in mehrere Regionen, steht die höchste Stufe im Umkreis von 3 Kilometern da, soweit wir sie anzeigen dürfen. Vor jeder Abfahrt abseits der Pisten gilt der ganze Lawinenbericht, den der Link öffnet.</p>
     </div>
     <h2 class="gruppe-titel">Quellen</h2>
     <div class="liste liste-text">
       <p>Wetterdaten: Open-Meteo.com (CC BY 4.0)</p>
       <p>Farbfläche: Deutscher Wetterdienst (CC BY 4.0), bearbeitet</p>
+      <p>Lawinengefahr, gekürzt: <a href="https://lawinen.report/" target="_blank" rel="noopener noreferrer">Land Tirol</a>; <a href="https://lawine.salzburg.at/" target="_blank" rel="noopener noreferrer">Land Salzburg, Lawinenwarndienst Salzburg</a>; WSL-Institut für Schnee- und Lawinenforschung SLF, <a href="https://www.slf.ch" target="_blank" rel="noopener noreferrer">www.slf.ch</a> (alle CC BY 4.0). Warnregionen: EAWS</p>
       <p>Gemessene Schneehöhe: <a href="https://lawine.tirol.gv.at/" target="_blank" rel="noopener noreferrer">Land Tirol</a>, <a href="https://www.slf.ch" target="_blank" rel="noopener noreferrer">WSL-Institut für Schnee- und Lawinenforschung SLF</a>, <a href="https://www.geosphere.at/" target="_blank" rel="noopener noreferrer">GeoSphere Austria</a>, <a href="https://www.dwd.de/" target="_blank" rel="noopener noreferrer">Deutscher Wetterdienst</a> (alle CC BY 4.0), Auswahl bearbeitet</p>
       <p>Gelände: Terrain Tiles von Mapzen, u. a. mit Daten von SRTM, EU-DEM (Copernicus) und data.gv.at. Grenzen und Orte: Natural Earth</p>
       <p>Karte und Skigebiete: © OpenStreetMap-Mitwirkende (ODbL), Gebiete über OpenSkiMap.org</p>
@@ -141,6 +142,8 @@
 <script src="version.js"></script>
 <script src="karte-grund.js"></script>
 <script src="flaeche.js"></script>
+<script src="warnregionen.js"></script>
+<script src="lawinen.js"></script>
 <script src="app.js"></script>
 <script type="module" src="meldung.js"></script>
 </body>

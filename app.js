@@ -173,6 +173,7 @@
     var heute = PW.datum(s.zeit) === PW.datum(n), wann = s.tag ? PW.wtag(s.zeit) + ' ' + PW.datum(s.zeit) + ' früh' : (heute ? 'heute' : PW.wtag(s.zeit) + ' ' + PW.datum(s.zeit)) + ' ' + PW.uhr(s.zeit);
     return '<p class="liegt-cm">' + PW.zahl(s.cm) + '<small> cm</small></p><p class="liegt-ort"><b>' + esc(s.name) + '</b>, ' + PW.zahl(s.hoehe) + ' m, ' + (s.km < 1 ? 'im Gebiet' : s.km + ' km entfernt') + '<br>Gemessen ' + wann + ' · ' + esc(MESSNETZ[s.quelle] || '') + '</p>';
   }
+  function lawinenZeigen() { var el = $('lawinen'); if (el && offenesGebiet) el.innerHTML = Lawinen.zeigen(offenesGebiet); }
   function liegtZeigen() { var el = $('liegt'); if (el) el.innerHTML = liegt(offenesGebiet); }
 
   // ---------- Gebiet ----------
@@ -181,7 +182,8 @@
     var g = KATALOG[offenesGebiet], d = gueltig()[offenesGebiet], n = jetzt(), drin = ids.indexOf(g.id) >= 0;
     $('gebiet-titel').textContent = g.name;
     var h = '<p class="g-ort">' + esc([g.region, { AT: 'Österreich', CH: 'Schweiz', DE: 'Deutschland' }[g.land]].filter(Boolean).join(', ')) + ' · Tal ' + PW.zahl(g.tal) + ' m · Berg ' + PW.zahl(g.berg) + ' m</p>';
-    var liegtKasten = '<div class="kasten liegt"><h3>Schnee liegt</h3><div id="liegt">' + liegt(g.id) + '</div></div>';
+    var lawKasten = '<div class="kasten law"><h3>Lawinengefahr abseits der Pisten</h3><div id="lawinen">' + Lawinen.zeigen(g.id) + '</div></div>';
+    var liegtKasten = lawKasten + '<div class="kasten liegt"><h3>Schnee liegt</h3><div id="liegt">' + liegt(g.id) + '</div></div>';
     if (d) {
       var nT = wahl.art === 'heute' ? ANFANG.tage : wahl.tage;
       h += '<div class="g-drei">' + [['gefallen', 'letzte ' + tageWort(nT)], ['heute', 'heute'], ['kommt', 'nächste ' + tageWort(nT)]].map(function (a) {
@@ -263,7 +265,7 @@
   function zurueck(n) { if (stapel.length && !zuLaeuft) { zuLaeuft = true; history.go(-(n || 1)); } }
   window.addEventListener('popstate', function (e) { zuLaeuft = false; var soll = e.state && e.state.lauf === lauf ? e.state.blatt : 0; while (stapel.length > soll) blattWeg(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') zurueck(); });
-  function gebietOeffnen(id) { offenesGebiet = id; $('gebiet-inhalt').innerHTML = ''; gebietZeigen(); blattAuf('blatt-gebiet'); messungHolen(); }
+  function gebietOeffnen(id) { offenesGebiet = id; $('gebiet-inhalt').innerHTML = ''; gebietZeigen(); blattAuf('blatt-gebiet'); messungHolen(); Lawinen.laden(lawinenZeigen); }
 
   // ---------- Anzeige ----------
   function zeigen() {
@@ -271,7 +273,7 @@
     standZeigen(); steuerZeigen(); $('satz').textContent = satz(rang, d);
     if (reiter === 'liste') listeZeigen(rang, d);
     if (reiter === 'karte') { karteBauen(); if (karte) { if (!eingepasst && ids.length) { karte.invalidateSize({ pan: false }); einpassen(meine()); eingepasst = true; } markenZeigen(); Flaeche.zeigen(wahl, jetzt()); } }
-    if (offenesGebiet) { gebietZeigen(); messungHolen(); }
+    if (offenesGebiet) { gebietZeigen(); messungHolen(); Lawinen.laden(lawinenZeigen); }
   }
   function reiterZeigen(r) {
     reiter = r; document.body.dataset.reiter = r;

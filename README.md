@@ -27,6 +27,13 @@ Alle Werte kommen aus Wettermodellen, auch „Gefallen“. Open-Meteo rechnet fe
 - Abgeblasene oder defekte Stationen fallen weg: weniger als ein Viertel oder mehr als das Dreifache des mittleren Werts von mindestens vier Nachbarn (25 km, 350 m Höhe), wenn dort 30 cm oder mehr liegen. Am 29.12.2026 lagen 7 von 355 vergleichbaren Stationen unter einem Viertel (dabei genügten drei Nachbarn).
 - Werte gelten 24 Stunden, DWD-Tageswerte 84 Stunden (sie erscheinen erst zwei Tage später). Fällt eine Quelle aus, gelten ihre letzten Werte so lange weiter; die Karten hängen nicht davon ab.
 
+## Lawinengefahr
+Im Gebiet steht die amtliche Stufe, nichts davon ist gerechnet. Grundsatz: lieber keine Stufe als eine falsche oder alte.
+- `server/lawinen.mjs`: Der Dienst holt die Berichte alle 30 Minuten (nach Fehler oder Ablauf alle 5) und gibt sie unter `/api/lawinen` verkleinert weiter. Nur Tirol, Salzburg und Schweiz (alle CC BY 4.0). Bayern verlangt eine Einwilligung, für Vorarlberg war keine Lizenz zu finden: dort nur der Link.
+- `lawinen.js`: Auswahl und Anzeige. Keine Stufe, wenn der Bericht abgelaufen ist, der Dienst die Quelle seit 3 Stunden nicht erreicht hat, die App seit 1 Stunde nichts Neues bekam oder etwas im Bericht unbekannt ist. Nichts wird im Gerät gespeichert.
+- `warnregionen.js` erzeugt `node tools/warnregionen.js` aus den EAWS-Grenzen (CC0). Vor jedem Winter neu erzeugen, die Grenzen ändern sich. Bei mehreren Regionen im Umkreis von 3 km gilt die höchste Stufe.
+- Die europäische Skala wird überarbeitet (geplant ab Winter 2027/28): dann Namen und Farben prüfen.
+
 ## Testen
 `npm test` (Rechentests und Abläufe in WebKit mit aufgezeichneten Werten, ohne Netz).
 
@@ -39,7 +46,7 @@ Alle Werte kommen aus Wettermodellen, auch „Gefallen“. Open-Meteo rechnet fe
 
 ## Mitteilung bei Neuschnee
 - `server/` ist ein eigener kleiner Dienst bei Cloudflare (`powder-mitteilungen`), Baustein M217 der Bibliothek. Ein Wecker prüft alle 5 Minuten, wer dran ist: je Gerät einmal am Tag zur gewählten Uhrzeit (6 bis 21 Uhr), Menge 5 bis 50 cm, nächste 24 Stunden am Berg, gerechnet mit demselben `schnee.js` wie die App. Bei Ausfällen wird drei Stunden lang nachgeholt.
-- In der App: `meldung.js` (Bedienung), `mitteilungen.js` und `sw-mitteilungen.js` (Kopien aus der Bibliothek). Der Dienst wird erst gefragt, wenn jemand „Mehr“ öffnet oder Mitteilungen an hat.
+- In der App: `meldung.js` (Bedienung), `mitteilungen.js` und `sw-mitteilungen.js` (Kopien aus der Bibliothek). Der Dienst wird erst gefragt, wenn jemand „Mehr“ oder ein Gebiet öffnet (Lawinengefahr) oder Mitteilungen an hat.
 - Gespeichert werden Mitteilungs-Adresse mit Schlüsseln, zufällige Gerätekennung, Gebiete, Menge und Uhrzeit. Höchstens 1000 Geräte, Bremse je Anschluss, Aufrufe nur von der Seite der App.
 - Schlüssel nur in `_privat/` (nicht im Projekt). Veröffentlichen mit Okay: `FREIGABE=ja server/veroeffentlichen.sh`.
 - Tests: `node --test tests/regeln.test.mjs`, `node tests/dienst.test.mjs` (startet den Dienst lokal).
