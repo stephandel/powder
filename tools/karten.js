@@ -68,7 +68,9 @@ function verfeinern(schnee, regen, grad, modellhoehe, echt) {   // Liter, Liter,
   return { cm: Schnee.neuschnee(p * a * 0.7, t), l: p * (1 - a) };
 }
 const modellhoehen = {};
-function hoeheVon(modell, lauf, nz) { return modellhoehen[modell] || (modellhoehen[modell] = (async () => flaeche(await feld(modell, 'HSURF', lauf, 0), nz))()); }
+async function ersterErfolg(liste, holen) { let f; for (const x of liste) try { return await holen(x); } catch (e) { f = e; } throw f; }
+// Die Geländehöhe eines Modells ist in jedem Lauf gleich: fehlt sie in einem, gilt die aus einem anderen
+function hoeheVon(modell, lauf, nz) { return modellhoehen[modell] || (modellhoehen[modell] = (async () => flaeche(await ersterErfolg([lauf, ...(await laeufe(modell)).filter((l) => l !== lauf)], (l) => feld(modell, 'HSURF', l, 0)), nz))()); }
 
 // Aus den aufsummierten Feldern eines Laufs die Mengen zwischen zwei Zeitschritten: Schnee in cm, Regen in Litern
 async function abschnitte(modell, lauf, schritte, tun) {
@@ -153,5 +155,5 @@ async function los(ziel, adresse) {
   catch (e) { if (!ix.karten.length) throw e; console.log('::warning::Karten nicht erneuert, die alten bleiben, Gesammeltes ist dabei: ' + e.message); }
   fs.writeFileSync(path.join(ziel, 'index.json'), JSON.stringify(ix));
 }
-module.exports = { hoehen, verfeinern, los, G, N, plan, dazu, anteil, vollstaendig, packen, auspacken, stueckPacken, stueckLesen, png, netz, flaeche };
+module.exports = { ersterErfolg, hoehen, verfeinern, los, G, N, plan, dazu, anteil, vollstaendig, packen, auspacken, stueckPacken, stueckLesen, png, netz, flaeche };
 if (require.main === module) los(process.argv[2], process.argv[3]).catch((e) => { console.error(e.message); process.exit(1); });

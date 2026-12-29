@@ -47,3 +47,7 @@ test('Geländehöhen passen zur Karte: Zugspitze hoch, München niedrig', () => 
   const h = K.hoehen(), my = (a) => Math.asinh(Math.tan(a * Math.PI / 180)), G = K.G, wo = (la, lo) => h[Math.floor((my(G.n) - my(la)) / (my(G.n) - my(G.s)) * G.h) * G.b + Math.floor((lo - G.w) / (G.e - G.w) * G.b)];
   assert.ok(wo(47.413, 10.986) > 1900, String(wo(47.413, 10.986))); assert.ok(Math.abs(wo(48.137, 11.575) - 520) <= 40, String(wo(48.137, 11.575))); assert.ok(wo(47.19, 12.685) > 2300);
 });
+test('Fehlt die Höhendatei eines Laufs, gilt die des nächsten; fehlen alle, bricht es ab', async () => {
+  const holen = async (l) => { if (l < 3) throw new Error('fehlt ' + l); return l; };
+  assert.equal(await K.ersterErfolg([1, 2, 3, 4], holen), 3); await assert.rejects(K.ersterErfolg([1, 2], holen), /fehlt 2/);
+});
