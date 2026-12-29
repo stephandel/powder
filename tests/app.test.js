@@ -8,7 +8,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 // Künstliche Farbflächen: Westhälfte 25 cm Schnee, Osthälfte 8 l Regen
 const Karten = require('../tools/karten.js'), GR = Karten.G, JETZT = Math.floor(F.jetzt / 1000), KARTE = Karten.png(Float32Array.from({ length: Karten.N }, (_, i) => i % GR.b < GR.b / 2 ? 25 : 0), Float32Array.from({ length: Karten.N }, (_, i) => i % GR.b < GR.b / 2 ? 0 : 8));
 const INDEX = (alter) => JSON.stringify({ stand: JETZT - alter * 3600, grenzen: GR, stuecke: [], karten: Karten.plan(JETZT).filter((k) => k.art !== 'gefallen' || k.n < 3).map((k) => ({ ...k, datei: k.art + '-' + k.n + '.png' })) });
-const srv = http.createServer((q, r) => { let p = new URL(q.url, U).pathname; if (p === '/') p = '/index.html'; if (p.startsWith('/karten/')) { r.writeHead(200); return r.end(p.endsWith('.json') ? INDEX(2) : KARTE); } try { const b = fs.readFileSync(path.join(W, p)); r.writeHead(200, { 'content-type': T[path.extname(p)] || 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); } });
+const ORT = (id, o) => ({ [id]: { name: 'Teststation', hoehe: 2205, km: 8, cm: 143, zeit: JETZT - 1800, bis: JETZT + 80000, quelle: 'tirol', ...o } });
+const STATIONEN = JSON.stringify({ stand: JETZT - 3600, gebiete: { ...ORT('lech'), ...ORT('titlis', { name: '<b>Lange-Stationsbezeichnung</b> am Gletscher', km: 0, quelle: 'slf' }), ...ORT('feldberg', { cm: 30, zeit: JETZT - 170000, bis: JETZT + 9000, tag: true, quelle: 'dwd' }), ...ORT('laax', { bis: JETZT - 60 }) } });
+const srv = http.createServer((q, r) => { let p = new URL(q.url, U).pathname; if (p === '/') p = '/index.html'; if (p === '/karten/stationen.json') { r.writeHead(200); return r.end(STATIONEN); } if (p.startsWith('/karten/')) { r.writeHead(200); return r.end(p.endsWith('.json') ? INDEX(2) : KARTE); } try { const b = fs.readFileSync(path.join(W, p)); r.writeHead(200, { 'content-type': T[path.extname(p)] || 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); } });
 let gut = 0, schlecht = 0, b;
 async function seite(opt = {}, init) {
   const c = await b.newContext({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', ...opt });
@@ -91,6 +93,19 @@ async function einTest(name, f, opt, init) {
     await p.locator('.spalte').nth(11).tap(); assert.match(await p.textContent('#balken-wert'), /25\.12\.: Berg \d+ cm/);
     await p.locator('.tg summary').first().tap(); assert.equal(await p.locator('.tg-teile').first().isVisible(), true);
     await p.tap('#blatt-gebiet [data-zu]'); await warte(p, () => document.getElementById('blatt-gebiet').hidden);
+  });
+  const messung = async (p, id) => { await fertig(p); await p.tap('#tab-liste'); await p.tap('[data-id=' + id + ']'); await warte(p, () => !/geladen/.test(document.getElementById('liegt').textContent)); return p.textContent('#liegt'); };
+  await test('Schnee liegt: Station, Höhe, Entfernung, Uhrzeit; bleibt beim Neuzeichnen', async (p) => {
+    const t = await messung(p, 'lech'); assert.match(t, /^143 cmTeststation, 2\.205 m, 8 km entferntGemessen heute \d\d:\d\d · Land Tirol$/);
+    await p.clock.runFor(601e3); assert.equal(await p.textContent('#liegt'), t);
+  });
+  await test('Schnee liegt: fremder Text bleibt Text, Station im Gebiet', async (p) => { assert.match(await messung(p, 'titlis'), /<b>Lange-Stationsbezeichnung<\/b> am Gletscher, 2\.205 m, im Gebiet/); });
+  await test('Schnee liegt: Tageswert nennt den Tag statt einer Uhrzeit', async (p) => { assert.match(await messung(p, 'feldberg'), /Gemessen \w\w\.? \d\d\.\d\d\. früh · Deutscher Wetterdienst/); });
+  await test('Schnee liegt: veraltet oder ohne Station sagt es das', async (p) => {
+    assert.match(await messung(p, 'laax'), /^Keine aktuelle Messstation/); await p.tap('#blatt-gebiet [data-zu]'); await warte(p, () => document.getElementById('blatt-gebiet').hidden); await p.tap('[data-id=warth]'); assert.match(await p.textContent('#liegt'), /^Keine aktuelle Messstation/);
+  });
+  for (const [was, antwort] of [['fehlt', { status: 404, body: '' }], ['kaputt', { body: '{"gebiete":' }], ['einen Tag alt', { body: STATIONEN.replace(/"stand":\d+/, '"stand":' + (JETZT - 90000)) }]]) await test('Schnee liegt: Messdatei ' + was + ', der Rest bleibt', async (p, st, c) => {
+    await c.route('**/karten/stationen.json', (r) => r.fulfill(antwort)); assert.match(await messung(p, 'lech'), /nicht erreichbar/); assert.equal(await p.$$eval('.tg details', (d) => d.length), 14);
   });
   await test('Zurück-Geste schließt das Gebiet, zwei schnelle Tipps auf Fertig verlassen die App nicht', async (p) => {
     await fertig(p); await p.tap('#tab-liste'); await p.tap('[data-id=laax]'); await p.goBack(); await warte(p, () => document.getElementById('blatt-gebiet').hidden);

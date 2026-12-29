@@ -28,12 +28,14 @@ jobs:
       - name: App zusammenstellen
         run: |
           mkdir _site
-          git ls-files -z | grep -zvE '^(\.github|tests|tools|entwuerfe|server)/|^(\.gitignore|package\.json|README\.md|FEATURES\.md)$' | xargs -0 cp --parents -t _site
+          git ls-files -z | grep -zvE '^(\.github|tests|tools|entwuerfe|server)/|^(\.gitignore|package\.json|README\.md|FEATURES\.md|PLAN-.*\.md)$' | xargs -0 cp --parents -t _site
       - name: Karten rechnen
         run: |
           node --version
           rechnen() { rm -rf _site/karten; node tools/karten.js _site https://stephandel.github.io/powder/; }
           rechnen || { sleep 30; rechnen; }
+      - name: Gemessene Schneehöhen holen
+        run: node tools/stationen.js _site https://stephandel.github.io/powder/ || echo "::warning::Stationswerte fehlen, die App läuft ohne sie"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site

@@ -159,18 +159,35 @@
     });
   }
 
+  // ---------- Gemessene Schneehöhe (tools/stationen.js, viermal am Tag) ----------
+  var messung = null, messZeit = 0, MESSNETZ = { tirol: 'Land Tirol', slf: 'SLF', geosphere: 'GeoSphere Austria', dwd: 'Deutscher Wetterdienst' };
+  function messungHolen() {   // erst wenn ein Gebiet offen ist, höchstens alle 10 Minuten
+    if (Date.now() - messZeit < 600e3) return; messZeit = Date.now();
+    fetch('karten/stationen.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { if (!j || !j.gebiete || typeof j.gebiete !== 'object') throw 0; messung = j; })
+      .catch(function () { messZeit = Date.now() - 540e3; if (!messung) messung = { fehlt: true }; }).then(function () { if (offenesGebiet) liegtZeigen(); });
+  }
+  function liegt(id) {
+    if (!messung) return '<p class="liegt-ort">Wird geladen …</p>';
+    if (messung.fehlt || jetzt() - messung.stand > 86400) return '<p class="liegt-ort">Messwerte sind gerade nicht erreichbar.</p>';
+    var s = messung.gebiete[id], n = jetzt(); if (!s || typeof s.cm !== 'number' || !(n < s.bis)) return '<p class="liegt-ort">Keine aktuelle Messstation in der Nähe auf passender Höhe.</p>';
+    var heute = PW.datum(s.zeit) === PW.datum(n), wann = s.tag ? PW.wtag(s.zeit) + ' ' + PW.datum(s.zeit) + ' früh' : (heute ? 'heute' : PW.wtag(s.zeit) + ' ' + PW.datum(s.zeit)) + ' ' + PW.uhr(s.zeit);
+    return '<p class="liegt-cm">' + PW.zahl(s.cm) + '<small> cm</small></p><p class="liegt-ort"><b>' + esc(s.name) + '</b>, ' + PW.zahl(s.hoehe) + ' m, ' + (s.km < 1 ? 'im Gebiet' : s.km + ' km entfernt') + '<br>Gemessen ' + wann + ' · ' + esc(MESSNETZ[s.quelle] || '') + '</p>';
+  }
+  function liegtZeigen() { var el = $('liegt'); if (el) el.innerHTML = liegt(offenesGebiet); }
+
   // ---------- Gebiet ----------
   var TEILE = [['nachts', 0, 6], ['vormittags', 6, 12], ['nachmittags', 12, 18], ['abends', 18, 24]];
   function gebietZeigen() {
     var g = KATALOG[offenesGebiet], d = gueltig()[offenesGebiet], n = jetzt(), drin = ids.indexOf(g.id) >= 0;
     $('gebiet-titel').textContent = g.name;
     var h = '<p class="g-ort">' + esc([g.region, { AT: 'Österreich', CH: 'Schweiz', DE: 'Deutschland' }[g.land]].filter(Boolean).join(', ')) + ' · Tal ' + PW.zahl(g.tal) + ' m · Berg ' + PW.zahl(g.berg) + ' m</p>';
+    var liegtKasten = '<div class="kasten liegt"><h3>Schnee liegt</h3><div id="liegt">' + liegt(g.id) + '</div></div>';
     if (d) {
       var nT = wahl.art === 'heute' ? ANFANG.tage : wahl.tage;
       h += '<div class="g-drei">' + [['gefallen', 'letzte ' + tageWort(nT)], ['heute', 'heute'], ['kommt', 'nächste ' + tageWort(nT)]].map(function (a) {
         var f = Schnee.fenster(a[0], nT, n), b = Schnee.summe(d.t0, d.berg, f.von, f.bis);
         return '<div data-stufe="' + Schnee.stufe(b) + '"><b>' + cm(b) + '<small> cm</small></b><span>' + a[1] + '</span><span>Tal ' + cm(Schnee.summe(d.t0, d.tal, f.von, f.bis)) + ' cm</span></div>';
-      }).join('') + '</div>';
+      }).join('') + '</div>' + liegtKasten;
       var berg = Schnee.tage(d, n), tal = Schnee.tage(d, n, 'tal'), max = Math.max(10, Math.ceil(Math.max.apply(null, berg.map(function (t) { return t.cm || 0; })) / 10) * 10);
       h += '<div class="kasten"><h3>Neuschnee am Berg je Tag</h3><p class="kasten-wert" id="balken-wert">Tippe auf einen Tag.</p>' + balken(berg, Schnee.fenster(wahl.art, wahl.tage, n), max, 130, true) + '</div>';
       h += '<div class="kasten tg"><h3>Vorhersage am Berg</h3><div class="tg-kopf"><span>Tag</span><span></span><span>max/min</span><span>Böen</span><span class="sonne">Sonne</span><span>Berg cm</span><span>Tal cm</span></div>';
@@ -182,9 +199,9 @@
       h += '</div><details class="kasten zurueck"><summary>Letzte 14 Tage als Liste</summary><table><thead><tr><th>Tag</th><th>Berg</th><th>Tal</th></tr></thead><tbody>';
       for (i = 13; i >= 0; i--) h += '<tr><td>' + PW.wtag(berg[i].von + 43200) + ' ' + PW.datum(berg[i].von + 43200) + '</td><td>' + cm(berg[i].cm) + ' cm</td><td>' + cm(tal[i].cm) + ' cm</td></tr>';
       h += '</tbody></table></details>';
-    } else h += '<p class="hinweis">' + esc(drin ? fehler || 'Werte werden geladen …' : 'Nimm das Gebiet auf, dann erscheinen hier die Schneewerte.') + '</p>';
+    } else h += liegtKasten + '<p class="hinweis">' + esc(drin ? fehler || 'Werte werden geladen …' : 'Nimm das Gebiet auf, dann erscheinen hier die Schneewerte.') + '</p>';
     h += '<div class="g-knoepfe"><button type="button" class="knopf-leise" id="gebiet-merken">' + (drin ? 'Aus meinen Gebieten entfernen' : 'Zu meinen Gebieten') + '</button><a class="knopf-leise" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=' + encodeURIComponent('bergfex Schneebericht ' + g.name.replace(/ \/ /g, ' ')) + '">Schneebericht suchen</a></div>' +
-      '<p class="hinweis-zeile" id="gebiet-meldung" role="status"></p><p class="quellen">Werte aus Wettermodellen, keine Messung am Berg. Ab dem achten Tag nur grober Trend. Wetterdaten: Open-Meteo.com (CC BY 4.0)</p>';
+      '<p class="hinweis-zeile" id="gebiet-meldung" role="status"></p><p class="quellen">Neuschnee und Wetter aus Wettermodellen, nicht gemessen. „Schnee liegt“ ist ein ungeprüfter Messwert der genannten Station, auf der Piste kann es anders sein. Ab dem achten Tag nur grober Trend. Wetterdaten: Open-Meteo.com (CC BY 4.0)</p>';
     var offen = [].map.call($('gebiet-inhalt').querySelectorAll('details'), function (x) { return x.open; });
     $('gebiet-inhalt').innerHTML = h;
     [].forEach.call($('gebiet-inhalt').querySelectorAll('details'), function (x, k) { if (offen[k]) x.open = true; });
@@ -246,7 +263,7 @@
   function zurueck(n) { if (stapel.length && !zuLaeuft) { zuLaeuft = true; history.go(-(n || 1)); } }
   window.addEventListener('popstate', function (e) { zuLaeuft = false; var soll = e.state && e.state.lauf === lauf ? e.state.blatt : 0; while (stapel.length > soll) blattWeg(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') zurueck(); });
-  function gebietOeffnen(id) { offenesGebiet = id; $('gebiet-inhalt').innerHTML = ''; gebietZeigen(); blattAuf('blatt-gebiet'); }
+  function gebietOeffnen(id) { offenesGebiet = id; $('gebiet-inhalt').innerHTML = ''; gebietZeigen(); blattAuf('blatt-gebiet'); messungHolen(); }
 
   // ---------- Anzeige ----------
   function zeigen() {
@@ -254,7 +271,7 @@
     standZeigen(); steuerZeigen(); $('satz').textContent = satz(rang, d);
     if (reiter === 'liste') listeZeigen(rang, d);
     if (reiter === 'karte') { karteBauen(); if (karte) { if (!eingepasst && ids.length) { karte.invalidateSize({ pan: false }); einpassen(meine()); eingepasst = true; } markenZeigen(); Flaeche.zeigen(wahl, jetzt()); } }
-    if (offenesGebiet) gebietZeigen();
+    if (offenesGebiet) { gebietZeigen(); messungHolen(); }
   }
   function reiterZeigen(r) {
     reiter = r; document.body.dataset.reiter = r;

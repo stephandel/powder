@@ -21,6 +21,12 @@ Alle Werte kommen aus Wettermodellen, auch „Gefallen“. Open-Meteo rechnet fe
 - Fällt der DWD aus, bleiben die alten Karten; neu Gesammeltes wird trotzdem gesichert. Nach 14 Stunden zeigt die App sie nicht mehr an und sagt das.
 - GitHub schaltet Zeitpläne nach 60 Tagen ohne Änderung im Projekt ab; dann unter „Actions“ wieder einschalten.
 
+## Gemessene Schneehöhe („Schnee liegt“)
+`tools/stationen.js` läuft im selben Ablauf nach den Karten und schreibt `karten/stationen.json`. Quellen (alle CC BY 4.0): Land Tirol, SLF, GeoSphere Austria, DWD.
+- Je Gebiet gilt die nächste Station: höchstens 12 km entfernt, mindestens mittlere Höhe des Gebiets minus 50 m, höchstens 200 m über dem Berg. Nichts wird umgerechnet. Am 29.12.2026 traf das für 15 der 20 Startgebiete zu, für 389 von 871 insgesamt.
+- Abgeblasene oder defekte Stationen fallen weg: weniger als ein Viertel oder mehr als das Dreifache des mittleren Werts von mindestens vier Nachbarn (25 km, 350 m Höhe), wenn dort 30 cm oder mehr liegen. Am 29.12.2026 lagen 7 von 355 vergleichbaren Stationen unter einem Viertel (dabei genügten drei Nachbarn).
+- Werte gelten 24 Stunden, DWD-Tageswerte 84 Stunden (sie erscheinen erst zwei Tage später). Fällt eine Quelle aus, gelten ihre letzten Werte so lange weiter; die Karten hängen nicht davon ab.
+
 ## Testen
 `npm test` (Rechentests und Abläufe in WebKit mit aufgezeichneten Werten, ohne Netz).
 

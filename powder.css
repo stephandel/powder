@@ -111,6 +111,9 @@ body[data-reiter="karte"] .inhalt { block-size: 100dvh; display: flex; flex-dire
 .g-drei b small { font-size: 0.9375rem; } .g-drei span { display: block; font-size: var(--fs-footnote); line-height: 1.25; }
 .kasten { background: var(--bg-2); border-radius: var(--r-kachel); padding: var(--s3); margin-block-end: var(--s3); }
 .kasten h3 { margin: 0 0 var(--s1); font-size: var(--fs-subhead); font-weight: 600; }
+.liegt > div { display: flex; align-items: center; gap: var(--s3); }
+.liegt-cm { margin: 0; flex: none; font-size: 1.75rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; } .liegt-cm small { font-size: 0.9375rem; }
+.liegt-ort { margin: 0; min-inline-size: 0; overflow-wrap: anywhere; font-size: var(--fs-footnote); line-height: 1.35; }
 .kasten-wert { margin: 0 0 var(--s2); font-size: var(--fs-subhead); font-variant-numeric: tabular-nums; min-block-size: 1.4em; }
 .balken-gross { touch-action: pan-y; cursor: crosshair; }
 .balken-gross text { font-size: 11px; fill: var(--label); } .balken-gross .gewaehlt { fill: var(--akzent); opacity: .35; }
