@@ -63,6 +63,11 @@ async function einTest(name, f, opt, init) {
     await c.route('**/karten/index.json', (r) => r.fulfill(antwort)); await p.reload(); await fertig(p); await p.clock.runFor(400); for (let i = 0; i < 40 && !text.test(await p.textContent('#karte-hinweis')); i++) { await p.clock.runFor(150); await p.waitForTimeout(40); }
     assert.match(await p.textContent('#karte-hinweis'), text); assert.ok((await p.$$('.marke-punkt')).length > 5);
   });
+  await test('Langsames Verzeichnis: keine falsche Fehlermeldung, wenn währenddessen umgestellt wird', async (p, st, c) => {
+    let los; const tor = new Promise((r) => { los = r; }); await c.route('**/karten/index.json', async (r) => { await tor; await r.fulfill({ body: INDEX(2) }); }); await p.reload(); await fertig(p); await p.clock.runFor(400);
+    await p.tap('[data-art=heute]'); await p.clock.runFor(400); await p.waitForTimeout(150); const zwischen = await p.isVisible('#karte-hinweis'); los(); await flaeche(p); assert.equal(zwischen, false, 'Fehlermeldung während des Ladens');
+    assert.match(await p.textContent('.leaflet-control-attribution'), /DWD, Stand \d\d:\d\d/);
+  });
   await test('Einzelner Tag gilt für Karte, Satz und Übersicht; Summe bringt den Regler zurück', async (p) => {
     await fertig(p); assert.deepEqual(await p.$$eval('#tag button', (b) => b.map((x) => x.textContent)), ['Summe', 'Di', 'Mi', 'Do', 'Fr']); await p.locator('#tag button').nth(3).tap();
     assert.equal(await p.isVisible('#tage'), false); assert.match(await p.textContent('#satz'), /^Donnerstag, 31\.12\.: /); await flaeche(p); await p.tap('#tab-liste');

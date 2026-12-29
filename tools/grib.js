@@ -33,6 +33,8 @@ function lesen(b) {
   const s = {}; let i = 16; while (b.toString('latin1', i, i + 4) !== '7777') { const l = b.readUInt32BE(i); s[b[i + 4]] = b.subarray(i, i + l); i += l; }
   const n = s[3].readUInt32BE(6), m = s[5].readUInt32BE(5), R = s[5].readFloatBE(11), E = 2 ** vz(s[5], 15), D = 10 ** vz(s[5], 17), bits = s[5][19];
   if (s[5].readUInt16BE(9) !== 42) throw new Error('andere Packung');
+  // nur die beim DWD übliche Form: ohne Vorzeichen, höchstes Bit zuerst, mit Vorhersage, ohne Auffüllen
+  if (bits > 24 || (s[5][21] & 0b111101) !== 0b001100 || (s[6][5] !== 0 && s[6][5] !== 255)) throw new Error('unbekannte Packungsart');
   const r = bits ? aec(s[7].subarray(5), m, bits, s[5][22], s[5].readUInt16BE(23)) : { werte: new Uint32Array(m), rest: 0 };
   const aus = new Float32Array(n).fill(NaN), maske = s[6][5] === 0 ? s[6].subarray(6) : null; let j = 0;
   for (let q = 0; q < n; q++) if (!maske || (maske[q >> 3] >> (7 - (q & 7))) & 1) aus[q] = (R + r.werte[j++] * E) / D;

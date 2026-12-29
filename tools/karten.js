@@ -100,35 +100,46 @@ function dazu(p, s) { const a = anteil(s, p); if (!a) return; p.da = (p.da || 0)
 const vollstaendig = (p) => (p.da || 0) >= p.bis - p.von - 3 * STD - 1;   // höchstens ein Stück darf fehlen
 
 // ---------- Ablauf ----------
+const KARTEN_AB = 5;   // erster Build der App mit Karten
 async function uebernehmen(ziel, adresse) {   // Stand der laufenden App holen; ohne ihn ginge das Gesammelte verloren, darum im Zweifel abbrechen
   const frisch = '?t=' + Date.now(), b = await holen(adresse + 'karten/index.json' + frisch);
-  if (!b) { if (!await holen(adresse + 'version.js' + frisch)) throw new Error('App nicht erreichbar'); console.log('Noch keine Karten: erster Lauf'); return null; }
+  if (!b) {
+    const v = /build: (\d+)/.exec(await holen(adresse + 'version.js' + frisch) || ''); if (!v || +v[1] >= KARTEN_AB) throw new Error('Kartenverzeichnis der laufenden App fehlt, Abbruch zum Schutz des Gesammelten');
+    console.log('Noch keine Karten: erster Lauf'); return { stuecke: [], karten: [] };
+  }
   const ix = JSON.parse(b);
-  await reihum([...ix.stuecke.map((s) => 'stuecke/' + iso(s) + '.gz'), ...ix.karten.map((k) => k.datei)], 8, async (d) => { const x = await holen(adresse + 'karten/' + d + '?s=' + ix.stand); if (!x) throw new Error('fehlt in der App: ' + d); fs.writeFileSync(path.join(ziel, d), x); });
-  fs.writeFileSync(path.join(ziel, 'index.json'), b); return ix;
+  await reihum([...ix.stuecke.map((s) => 'stuecke/' + iso(s) + '.gz'), ...ix.karten.map((k) => k.datei)], 8, async (d) => { const x = await holen(adresse + 'karten/' + d + '?s=' + ix.lauf); if (!x) throw new Error('fehlt in der App: ' + d); fs.writeFileSync(path.join(ziel, d), x); });
+  return ix;
 }
-async function rechnen(ziel, alt, jetzt) {
+// Neue 3-Stunden-Stücke holen; ein fehlendes hält die anderen nicht auf und kommt beim nächsten Lauf dran
+async function sammeln(ziel, ix, jetzt) {
+  const da = new Set(ix.stuecke.filter((s) => s >= jetzt - 15 * TAG));
+  await reihum((await laeufe('icon-d2')).filter((l) => !da.has(l)), 2, async (l) => {
+    try { if (await fertigBis('icon-d2', l, 3)) await abschnitte('icon-d2', l, [0, 3], (s) => { fs.writeFileSync(path.join(ziel, 'stuecke', iso(l) + '.gz'), stueckPacken(s)); da.add(l); }); }
+    catch (e) { console.log('::warning::Stück ' + iso(l) + ' fehlt noch: ' + e.message); }
+  });
+  ix.stuecke = [...da].sort((a, b) => a - b);
+  for (const f of fs.readdirSync(path.join(ziel, 'stuecke'))) if (!ix.stuecke.some((l) => iso(l) + '.gz' === f)) fs.unlinkSync(path.join(ziel, 'stuecke', f));
+}
+async function rechnen(ziel, ix, jetzt) {
   const p = plan(jetzt), d2 = await neuesterLauf('icon-d2', 48), eu = await neuesterLauf('icon-eu', 120), welt = await neuesterLauf('icon', 180);
   const reihe = (a, b, s) => { const r = []; for (let h = a; h < b; h += s) r.push(h); return r.concat(b); };
-  const stuecke = new Set((alt ? alt.stuecke : []).filter((s) => s >= jetzt - 15 * TAG && s <= d2)), neu = (await laeufe('icon-d2')).filter((l) => l <= d2 && !stuecke.has(l));
-  await reihum(neu, 2, async (l) => { if (await fertigBis('icon-d2', l, 3)) await abschnitte('icon-d2', l, [0, 3], (s) => { fs.writeFileSync(path.join(ziel, 'stuecke', iso(l) + '.gz'), stueckPacken(s)); stuecke.add(l); }); });
-  const alle = [...stuecke].sort((a, b) => a - b);
-  for (const l of alle) { const s = stueckLesen(fs.readFileSync(path.join(ziel, 'stuecke', iso(l) + '.gz')), l); p.forEach((x) => dazu(x, s)); }
+  for (const l of ix.stuecke) if (l <= d2) { const s = stueckLesen(fs.readFileSync(path.join(ziel, 'stuecke', iso(l) + '.gz')), l); p.forEach((x) => dazu(x, s)); }
   const add = (s) => p.forEach((x) => dazu(x, s)), endeD2 = d2 + 48 * STD, endeEU = eu + 120 * STD;
   await Promise.all([abschnitte('icon-d2', d2, reihe(3, 48, 3), add), abschnitte('icon-eu', eu, reihe((endeD2 - eu) / STD, 120, 6), add)]);
   await abschnitte('icon', welt, reihe((endeEU - welt) / STD, 180, 12), add);
-  const karten = p.filter(vollstaendig).map((x) => ({ art: x.art, n: x.n, von: x.von, bis: x.bis, datei: x.art + '-' + x.n + '.png', x }));
-  if (karten.filter((k) => k.art === 'kommt').length !== 7) throw new Error('Vorhersage unvollständig');
-  for (const f of fs.readdirSync(ziel)) if (f.endsWith('.png')) fs.unlinkSync(path.join(ziel, f));
-  for (const k of karten) { fs.writeFileSync(path.join(ziel, k.datei), png(k.x.cm, k.x.l)); let m = 0; for (const v of k.x.cm) if (v > m) m = v; console.log(k.datei, iso(k.von), '→', iso(k.bis), 'höchstens', Math.round(m), 'cm'); delete k.x; }
-  for (const f of fs.readdirSync(path.join(ziel, 'stuecke'))) if (!alle.some((l) => iso(l) + '.gz' === f)) fs.unlinkSync(path.join(ziel, 'stuecke', f));
-  fs.writeFileSync(path.join(ziel, 'index.json'), JSON.stringify({ stand: Schnee.volleStunde(jetzt), laeufe: { d2, eu, welt }, grenzen: G, stuecke: alle, karten }));
+  const fertig = p.filter(vollstaendig); if (fertig.filter((k) => k.art === 'kommt').length < 5) throw new Error('Vorhersage unvollständig');
+  const karten = fertig.map((x) => ({ art: x.art, n: x.n, von: x.von, bis: x.bis, datei: x.art + '-' + x.n + '.png' })), bilder = fertig.map((x) => png(x.cm, x.l));
+  for (const f of fs.readdirSync(ziel)) if (f.endsWith('.png')) fs.unlinkSync(path.join(ziel, f));   // erst wenn alles gerechnet ist
+  karten.forEach((k, i) => { fs.writeFileSync(path.join(ziel, k.datei), bilder[i]); let m = 0; for (const v of fertig[i].cm) if (v > m) m = v; console.log(k.datei, iso(k.von), '→', iso(k.bis), 'höchstens', Math.round(m), 'cm'); });
+  return { stand: Schnee.volleStunde(jetzt), lauf: jetzt.toString(36), laeufe: { d2, eu, welt }, grenzen: G, stuecke: ix.stuecke, karten };   // lauf: neue Adresse je Rechnung, sonst bleiben alte Bilder im Zwischenspeicher
 }
 async function los(ziel, adresse) {
   ziel = path.join(ziel, 'karten'); fs.mkdirSync(path.join(ziel, 'stuecke'), { recursive: true });
-  const alt = adresse ? await uebernehmen(ziel, adresse) : null;
-  try { await rechnen(ziel, alt, Math.floor(Date.now() / 1000)); }
-  catch (e) { if (!alt) throw e; console.log('::warning::Karten nicht erneuert, die alten bleiben: ' + e.message); fs.rmSync(ziel, { recursive: true }); fs.mkdirSync(path.join(ziel, 'stuecke'), { recursive: true }); await uebernehmen(ziel, adresse); }
+  let ix = adresse ? await uebernehmen(ziel, adresse) : { stuecke: [], karten: [] }; const jetzt = Math.floor(Date.now() / 1000);
+  try { await sammeln(ziel, ix, jetzt); ix = await rechnen(ziel, ix, jetzt); }
+  catch (e) { if (!ix.karten.length) throw e; console.log('::warning::Karten nicht erneuert, die alten bleiben, Gesammeltes ist dabei: ' + e.message); }
+  fs.writeFileSync(path.join(ziel, 'index.json'), JSON.stringify(ix));
 }
 module.exports = { los, G, N, plan, dazu, anteil, vollstaendig, packen, auspacken, stueckPacken, stueckLesen, png, netz, flaeche };
 if (require.main === module) los(process.argv[2], process.argv[3]).catch((e) => { console.error(e.message); process.exit(1); });

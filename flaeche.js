@@ -3,7 +3,7 @@
 (function (w) {
   'use strict';
   var $ = function (id) { return document.getElementById(id); }, REGEN = [1, 5, 15, 40], NAH = 9.5, FEIN = 2, ORDNER = 'karten/';
-  var karte = null, kacheln, relief, linien, leinwand, farben, ix = null, ixZeit = 0, bilder = [], aktiv = null, soll = '', uhr = 0, gemalt = '';
+  var karte = null, kacheln, relief, linien, leinwand, farben, ix = null, ixZeit = 0, ixHolt = null, bilder = [], aktiv = null, soll = '', uhr = 0, gemalt = '';
   var my = function (a) { return Math.asinh(Math.tan(a * Math.PI / 180)); };
 
   function bauen(k, kach) {
@@ -12,7 +12,6 @@
     relief = L.imageOverlay('karte-grund.jpg', rahmen, { pane: 'relief', attribution: 'Gelände: Mapzen · Natural Earth' });
     linien = L.layerGroup(GRUND.linien.map(function (l) { return L.polyline(l, { pane: 'linien', color: '#28323F', weight: 1.2, opacity: .65, interactive: false }); })
       .concat(GRUND.orte.map(function (o) { return L.marker([o[1], o[2]], { pane: 'linien', interactive: false, keyboard: false, icon: L.divIcon({ className: 'ort', iconSize: null, html: o[0] }) }); })));
-    k.attributionControl.addAttribution('Fläche: DWD');
     var grund = function () {   // nah dran oder außerhalb des Geländebilds: Straßenkarte; sonst nur das ruhige Gelände
       var nah = k.getZoom() >= NAH, drin = rahmen.contains(k.getBounds());
       k.getPane('schnee').classList.toggle('nah', nah);
@@ -20,12 +19,14 @@
     };
     k.on('moveend zoomend', grund); k.whenReady(grund);
   }
+  var quelle = '';
+  function quelleZeigen() { karte.attributionControl.removeAttribution(quelle); quelle = 'Fläche: DWD, Stand ' + PW.uhr(ix.stand); karte.attributionControl.addAttribution(quelle); }
   function verzeichnis() {   // höchstens alle 10 Minuten nachsehen
-    if (Date.now() - ixZeit < 600e3) return Promise.resolve(ix); ixZeit = Date.now();
-    return fetch(ORDNER + 'index.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { if (j && Array.isArray(j.karten) && j.grenzen) ix = j; return ix; }).catch(function () { ixZeit = Date.now() - 540e3; return ix; });
+    if (ixHolt && Date.now() - ixZeit < 600e3) return ixHolt; ixZeit = Date.now();
+    return ixHolt = fetch(ORDNER + 'index.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { if (j && Array.isArray(j.karten) && j.grenzen) { ix = j; quelleZeigen(); } return ix; }).catch(function () { ixZeit = Date.now() - 540e3; return ix; });
   }
   function bild(datei) {
-    var url = ORDNER + datei + '?s=' + ix.stand, da = bilder.filter(function (b) { return b.url === url; })[0]; if (da) return Promise.resolve(da);
+    var url = ORDNER + datei + '?s=' + (ix.lauf || ix.stand), da = bilder.filter(function (b) { return b.url === url; })[0]; if (da) return Promise.resolve(da);
     var g = ix.grenzen;
     return new Promise(function (ok, nein) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = nein; i.src = url; }).then(function (i) {
       if (i.naturalWidth !== g.b || i.naturalHeight !== g.h) throw 0;
@@ -55,7 +56,7 @@
     if (!ix) return 'Die Farbfläche ist gerade nicht erreichbar.';
     if (jetzt - ix.stand > 14 * 3600) return 'Die Farbfläche ist nicht aktuell und fehlt darum.';
     if (wahl.art === 'gefallen') { var n = ix.karten.filter(function (k) { return k.art === 'gefallen'; }).length; return n ? 'Farbfläche bisher nur für ' + (n === 1 ? 'die letzten 24 Stunden' : 'die letzten ' + n + ' Tage') + '.' : 'Farbfläche folgt, die Werte werden noch gesammelt.'; }
-    if (wahl.art === 'kommt' && wahl.tage > 7) return 'Farbfläche nur für die nächsten 7 Tage.';
+    if (wahl.art === 'kommt' && !wahl.tag) return 'Farbfläche nur für die nächsten ' + ix.karten.filter(function (k) { return k.art === 'kommt'; }).length + ' Tage.';
     return 'Für diesen Tag fehlt die Farbfläche noch.';
   }
   function weg(text) { aktiv = null; if (leinwand) leinwand.style.visibility = 'hidden'; $('karte-hinweis').textContent = text; $('karte-hinweis').hidden = !text; }

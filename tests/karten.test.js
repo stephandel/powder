@@ -31,3 +31,8 @@ test('Gitter: gleichmäßiges Feld bleibt gleichmäßig, Ort stimmt', () => {
   const nz = K.netz(lat, lon, 11), eins = K.flaeche(new Float32Array(lat.length).fill(7), nz), la = K.flaeche(Float32Array.from(lat), nz);
   assert.ok(Math.abs(eins[0] - 7) < 1e-3 && Math.abs(eins[K.N - 1] - 7) < 1e-3); assert.ok(Math.abs(la[0] - K.G.n) < 0.05 && Math.abs(la[K.N - 1] - K.G.s) < 0.05);
 });
+test('Kartenverzeichnis fehlt: nur eine App vor Build 5 gilt als erster Lauf, sonst Abbruch', async () => {
+  const echt = global.fetch, os = require('node:os'); const probe = async (build) => { const rufe = []; global.fetch = async (u) => { rufe.push(u); if (u.includes('version.js')) return new Response('var PW_VERSION = { app: "0", build: ' + build + ' };'); if (u.includes('index.json')) return new Response('', { status: 404 }); return new Response('', { status: 404 }); };
+    const e = await K.los(fs.mkdtempSync(path.join(os.tmpdir(), 'powder-')), 'http://app/').catch((x) => x); return { e, dwd: rufe.some((u) => u.includes('dwd.de')) }; };
+  try { const alt = await probe(4), neu = await probe(5); assert.equal(alt.dwd, true); assert.equal(neu.dwd, false); assert.match(neu.e.message, /Schutz des Gesammelten/); } finally { global.fetch = echt; }
+});
