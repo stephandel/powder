@@ -31,7 +31,7 @@ Alle Werte kommen aus Wettermodellen, auch „Gefallen“. Open-Meteo rechnet fe
 Im Gebiet steht die amtliche Stufe, nichts davon ist gerechnet. Grundsatz: lieber keine Stufe als eine falsche oder alte.
 - `server/lawinen.mjs`: Der Dienst holt die Berichte alle 30 Minuten (nach Fehler oder Ablauf alle 5) und gibt sie unter `/api/lawinen` verkleinert weiter. Nur Tirol, Salzburg und Schweiz (alle CC BY 4.0). Bayern verlangt eine Einwilligung, für Vorarlberg war keine Lizenz zu finden: dort nur der Link.
 - `lawinen.js`: Auswahl und Anzeige. Keine Stufe, wenn der Bericht abgelaufen ist, der Dienst die Quelle seit 3 Stunden nicht erreicht hat, die App seit 1 Stunde nichts Neues bekam oder etwas im Bericht unbekannt ist. Nichts wird im Gerät gespeichert.
-- `warnregionen.js` erzeugt `node tools/warnregionen.js` aus den EAWS-Grenzen (CC0). Vor jedem Winter neu erzeugen, die Grenzen ändern sich. Bei mehreren Regionen im Umkreis von 3 km gilt die höchste Stufe.
+- `warnregionen.js` erzeugt `node tools/warnregionen.js` aus den EAWS-Grenzen (CC0). Vor jedem Winter neu erzeugen, die Grenzen ändern sich. Bei mehreren Regionen im Umkreis von 3 km gilt die höchste Stufe; Nachbarn, deren Stufe fehlt oder nicht gezeigt werden darf, werden genannt.
 - Die europäische Skala wird überarbeitet (geplant ab Winter 2027/28): dann Namen und Farben prüfen.
 
 ## Testen

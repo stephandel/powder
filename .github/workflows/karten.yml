@@ -35,6 +35,8 @@ jobs:
           rechnen() { rm -rf _site/karten; node tools/karten.js _site https://stephandel.github.io/powder/; }
           rechnen || { sleep 30; rechnen; }
       - name: Gemessene Schneehöhen holen
+        timeout-minutes: 3
+        continue-on-error: true
         run: node tools/stationen.js _site https://stephandel.github.io/powder/ || echo "::warning::Stationswerte fehlen, die App läuft ohne sie"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

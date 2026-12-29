@@ -23,20 +23,35 @@ test('Abgelaufen, noch nicht gültig oder Abruf hängt: keine Stufe', () => {
   s.slf.am = T('2026-12-29T07:00'); assert.equal(w('laax', s, T('2026-12-29T07:59')).art, 'kein'); assert.equal(w('hintertux', {}).art, 'fehlt'); assert.equal(globalThis.Lawinen.auswahl(['AT-07-22'], null, J).art, 'laedt');
 });
 test('Unbekannte Stufe, Tageszeit oder Höhe: ganzer Bericht ohne Stufe statt halber Angabe', async () => {
-  for (const [k, v] of [['mainValue', 'no_rating'], ['mainValue', 'constructor'], ['validTimePeriod', 'abends'], ['elevation', { lowerBound: '24oo' }], ['elevation', { upperBound: '-1' }]]) {
+  for (const [k, v] of [['mainValue', 'no_rating'], ['mainValue', 'constructor'], ['validTimePeriod', 'toString'], ['validTimePeriod', 'abends'], ['elevation', { lowerBound: '24oo' }], ['elevation', { upperBound: '-1' }]]) {
     const f = kopie(FIX.tirol); for (const b of f.bulletins) b.dangerRatings[0][k] = v; const s = await D.auffrischen({}, J, netz({ tirol: [200, f] })); assert.equal(w('hintertux', s).art, 'unklar', k + JSON.stringify(v));
   }
 });
 test('Vormittag, Nachmittag und Waldgrenze stehen beide da', async () => {
-  const f = kopie(FIX.tirol); for (const b of f.bulletins) b.dangerRatings = [{ mainValue: 'considerable', validTimePeriod: 'later', elevation: { upperBound: 'treeline' } }, { mainValue: 'low', validTimePeriod: 'earlier' }];
-  const a = w('hintertux', await D.auffrischen({}, J, netz({ tirol: [200, f] }))), h = globalThis.Lawinen.html(a, J); assert.deepEqual(kurz(a), ['1,,', '3,,wald']); assert.match(h, /Gering.*zunächst.*Erheblich.*unter der Waldgrenze, im Tagesverlauf/);
+  const f = kopie(FIX.tirol); for (const b of f.bulletins) b.dangerRatings = [{ mainValue: 'considerable', validTimePeriod: 'later', elevation: { upperBound: 'treeline' } }, { mainValue: 'moderate', validTimePeriod: 'later', elevation: { lowerBound: 'treeline' } }, { mainValue: 'low', validTimePeriod: 'earlier' }];
+  const a = w('hintertux', await D.auffrischen({}, J, netz({ tirol: [200, f] }))), h = globalThis.Lawinen.html(a, J); assert.deepEqual(kurz(a), ['1,,', '2,wald,', '3,,wald']); assert.match(h, /Gering.*zunächst.*Erheblich.*unter der Waldgrenze, im Tagesverlauf/);
 });
 test('Nachbarregion im Umkreis: höhere Stufe geht vor und steht mit Namen da, niedrigere nicht', () => {
   const b = (r, s) => ({ von: J - 1, bis: J + 1e6, regionen: [r], stufen: [{ s, ab: null, unter: null, zeit: '' }], probleme: [] }), f = (x, y) => globalThis.Lawinen.auswahl(['AT-05-1', 'AT-07-1', 'AT-08-1'], { quellen: { salzburg: { am: J, berichte: [b('AT-05-1', x)] }, tirol: { am: J, berichte: [b('AT-07-1', y)] } } }, J);
   assert.deepEqual([f(2, 3).region, f(2, 3).umkreis, f(2, 3).stufen[0].s], ['AT-07-1', true, 3]); assert.deepEqual([f(3, 2).region, f(3, 2).umkreis, f(3, 2).stufen[0].s], ['AT-05-1', undefined, 3]);
 });
 test('Ausfall: Berichte bleiben, der Abrufzeitpunkt bleibt alt; Umleitung zählt als Fehler', async () => {
-  const S = J + 31 * 60e3; for (const f of [new Error('Netz'), [500], [301], [200, { x: 1 }], [200, { bulletins: [{ regions: [{ regionID: 'AT-07-1' }] }] }]]) { const s = await D.auffrischen(stand, S, netz({ tirol: f })); assert.equal(s.tirol.am, J); assert.deepEqual(s.tirol.berichte, stand.tirol.berichte); assert.equal(s.slf.am, S); }
+  const S = J + 31 * 60e3; for (const f of [new Error('Netz'), [500], [301]]) { const s = await D.auffrischen(stand, S, netz({ tirol: f })); assert.equal(s.tirol.am, J); assert.deepEqual(s.tirol.berichte, stand.tirol.berichte); assert.equal(s.slf.am, S); }
+});
+test('Ein kaputter Bericht trifft nur seine Regionen; nicht zuzuordnen: keine Stufe statt der alten', async () => {
+  const S = J + 31 * 60e3, r = async (f) => (await D.auffrischen(stand, S, netz({ tirol: [200, f] }))); let f = kopie(FIX.tirol); const i = f.bulletins.findIndex((b) => b.regions.some((x) => x.regionID === 'AT-07-07')); f.bulletins[i].validTime.startTime = 'x';
+  let s = await r(f); assert.equal(w('stanton', s, S).art, 'unklar'); assert.deepEqual(kurz(w('hintertux', s, S)), ['3,2400,', '2,,2400']); assert.equal(s.tirol.am, S);
+  f = kopie(FIX.tirol); delete f.bulletins[i].regions; for (const x of [f, { x: 1 }]) { s = await r(x); assert.equal(w('hintertux', s, S).art, 'fehlt'); assert.equal(w('laax', s, S).art, 'stufe'); }
+});
+test('Fehlt ein Höhenband, gibt es keine halbe Angabe', async () => {
+  for (const n of [0, 1]) { const f = kopie(FIX.tirol); for (const b of f.bulletins) if (b.dangerRatings.length > 1) b.dangerRatings.splice(n, 1); assert.equal(w('hintertux', await D.auffrischen({}, J, netz({ tirol: [200, f] }))).art, 'unklar'); }
+});
+test('Nachbarregion, deren Stufe wir nicht zeigen oder nicht kennen, wird genannt', () => {
+  const a = w('stanton', stand), h = globalThis.Lawinen.html(a, J); assert.deepEqual(a.offen.map((l) => l.name), ['Lawinenwarndienst Vorarlberg']); assert.match(h, /Lawinenwarndienst Vorarlberg<\/a>\. Dort kann eine höhere Stufe gelten/);
+  assert.deepEqual(w('hintertux', stand).offen, []); assert.deepEqual(w('hochkrimml', { ...stand, tirol: undefined }).offen.map((l) => l.name), ['Land Tirol']);
+});
+test('Unbekannte Probleme erscheinen nicht', async () => {
+  const f = kopie(FIX.tirol); for (const b of f.bulletins) b.avalancheProblems = [{ problemType: 'constructor' }, { problemType: '<img src=x>' }]; const h = globalThis.Lawinen.html(w('hintertux', await D.auffrischen({}, J, netz({ tirol: [200, f] }))), J); assert.doesNotMatch(h, /Problem|function|img/);
 });
 test('Abruf: alle 30 Minuten, nach Fehler oder Ablauf alle 5; ab 15 Uhr auch der Bericht für morgen', async () => {
   assert.equal(D.faellig(stand.tirol, J + 10 * 60e3), false); assert.equal(D.faellig(stand.tirol, J + 30 * 60e3), true); assert.equal(D.faellig({ ...stand.tirol, am: 1 }, J + 5 * 60e3), true); assert.equal(D.faellig({ ...stand.tirol, versuch: T('2026-12-29T16:58'), am: T('2026-12-29T16:58') }, T('2026-12-29T17:03')), true);
