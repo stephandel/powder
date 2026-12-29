@@ -6,6 +6,8 @@
   "workers_dev": true,
   "preview_urls": false,
   "durable_objects": { "bindings": [{ "name": "MELDER", "class_name": "Schneemelder" }] },
+  // Höchstens 20 Schreibzugriffe je Anschluss und Minute
+  "ratelimits": [{ "name": "BREMSE", "namespace_id": "2912", "simple": { "limit": 20, "period": 60 } }],
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Schneemelder"] }],
   // Nur eigene Meldezeilen, keine Aufruf-Adressen
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },

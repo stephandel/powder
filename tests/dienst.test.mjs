@@ -51,8 +51,12 @@ try {
     const s = await an(5, wahl(20)); assert.equal((await ruf('POST', 'mitteilungen/probe', { endpoint: s.endpoint, auth: s.keys.auth })).s, 200); assert.equal(push.an('g5')[0].nutzlast.notification.title, 'Probe-Mitteilung');
     assert.equal((await ruf('DELETE', 'mitteilungen/abo', { endpoint: s.endpoint, auth: 'x'.repeat(22) })).s, 403); assert.equal((await ruf('DELETE', 'mitteilungen/abo', { endpoint: s.endpoint, auth: s.keys.auth })).s, 200); assert.equal((await lauf()).wahlen['wahl:' + id(5)], undefined);
   });
-  await test('Bremse: nach 60 Schreibzugriffen je Anschluss 429, ein anderer Anschluss geht weiter', async () => {
-    const s = []; for (let i = 0; i < 61; i++) s.push((await ruf('POST', 'wahl', {})).s); assert.equal(s[0], 400); assert.equal(s[60], 429); ip++; assert.equal((await ruf('POST', 'wahl', {})).s, 400);
+  await test('Bremse: ein Anschluss kommt nicht über 20 Schreibzugriffe je Minute hinaus, ein anderer geht weiter', async () => {
+    const s = []; for (let i = 0; i < 45; i++) s.push((await ruf('POST', 'wahl', {})).s); assert.equal(s[0], 400); assert.ok(s.includes(429)); assert.ok(s.filter((x) => x === 400).length <= 40); ip++; assert.equal((await ruf('POST', 'wahl', {})).s, 400);
+  });
+  await test('Anmeldung ohne Gebiete verschwindet nach einem Tag, eine mit Gebieten bleibt', async () => {
+    await an(6, wahl(20, '18:00', [])); await an(7, wahl(50)); await ruf('POST', 'test/uhr', { jetzt: Date.now() + 23 * 3600e3 }); await lauf(); assert.ok((await lauf()).wahlen['wahl:' + id(6)]);
+    await ruf('POST', 'test/uhr', { jetzt: Date.now() + 25 * 3600e3 }); await lauf(); const w = (await lauf()).wahlen; assert.equal(w['wahl:' + id(6)], undefined); assert.ok(w['wahl:' + id(7)]);
   });
   assert.deepEqual(push.fehler, []);
 } catch (e) { schlecht++; console.log('ABBRUCH ' + e.message); }

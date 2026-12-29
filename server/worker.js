@@ -1,7 +1,7 @@
 // worker.js – Mitteilungs-Dienst von Powder (Cloudflare Worker + Durable Object). Prüft je Gerät einmal am Tag zur gewählten Uhrzeit, ob in einem seiner
 // Gebiete in den nächsten 24 Stunden mindestens die gewählte Menge Neuschnee fällt, und schickt dann eine Mitteilung.
 // Gespeichert wird je Gerät: Push-Adresse mit Schlüsseln, Menge, Uhrzeit, Gebiete und eine zufällige Kennung. Sonst nichts über den Menschen.
-// Öffentlich erreichbar, darum: nur Aufrufe von der Seite der App (Herkunft), Obergrenze der Geräte, Bremse je Anschluss (nur im Arbeitsspeicher).
+// Öffentlich erreichbar, darum: nur Aufrufe von der Seite der App (Herkunft), Obergrenze der Geräte, Bremse je Anschluss (Cloudflare, ohne eigene Speicherung).
 // Muster: Bibliothek module/mitteilungen (M217) und Rauhnächte/server/worker.js.
 import { DurableObject } from 'cloudflare:workers';
 import { speicherObjekt } from './mitteilungen/speicher-objekt.js';
@@ -12,19 +12,19 @@ import { pruefeWahl, abrufAdresse, reihen, nachricht, FENSTER, START } from './r
 
 const json = (status, daten) => new Response(JSON.stringify(daten), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 const GERAET = /^[a-f0-9]{32}$/, WAHL = 'wahl:', GEPRUEFT = 'geprueft:', FEHLERTAG = 'fehlertag:';
-const TAKT = 5 * 60e3, STUNDE = 3600e3, TAG = 864e5, FRISCH = 30 * 60e3, BLOCK = 100, BREMSE = 60;   // BREMSE: Schreibzugriffe je Anschluss in 10 Minuten
+const TAKT = 5 * 60e3, STUNDE = 3600e3, TAG = 864e5, FRISCH = STUNDE, BLOCK = 100;
 
 export class Schneemelder extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.mt = speicherObjekt(ctx.storage, { maxAbos: 200 }); this.werte = new Map(); this.zugriffe = new Map();
+    this.mt = speicherObjekt(ctx.storage, { maxAbos: 1000 }); this.werte = new Map();
     this.routen = mitteilungsRouten({ speicher: this.mt, env, appName: 'Powder', gruppeGueltig: (g) => typeof g === 'string' && GERAET.test(g), zahl: 1, probeText: () => 'So meldet sich Powder, wenn viel Neuschnee kommt.' });
     ctx.blockConcurrencyWhile(async () => { this.testUhr = this.test ? (await ctx.storage.get('testUhr')) || null : null; await weckerStellen(ctx.storage, TAKT); });
   }
   get test() { return this.env.MITTEILUNGEN_TESTBETRIEB === '1'; }
   jetzt() { return this.testUhr || Date.now(); }
 
-  // Werte holen, höchstens alle 30 Minuten neu; wirft bei Ausfall, dann versucht es der nächste Wecker
+  // Werte holen, höchstens stündlich neu; wirft bei Ausfall, dann versucht es der nächste Wecker
   async wetter(ids) {
     const alt = this.jetzt() - FRISCH, fehlt = ids.filter((id) => !(this.werte.get(id)?.am > alt));
     for (let i = 0; i < fehlt.length; i += BLOCK) {
@@ -39,8 +39,8 @@ export class Schneemelder extends DurableObject {
   async pruefen() {
     const ms = this.jetzt(), ort = ortsZeit(ms), datum = ort.slice(0, 10), st = this.ctx.storage;
     const abos = await this.mt.abosVon(null), wahlen = await st.list({ prefix: WAHL }), geprueft = await st.list({ prefix: GEPRUEFT });
-    // Anmeldung ohne Auswahl nach einer Stunde: verwaist oder nicht aus der App
-    for (const a of abos) if (!wahlen.has(WAHL + a.gruppe) && Date.now() - a.seit > STUNDE) await this.mt.aboLoeschen(a.endpoint);
+    // Ohne Auswahl nach einer Stunde, ohne Gebiete nach einem Tag: verwaist oder erfunden. Die App meldet sich bei der nächsten Änderung neu an.
+    for (const a of abos) if (ms - a.seit > (wahlen.has(WAHL + a.gruppe) ? wahlen.get(WAHL + a.gruppe).gebiete.length ? Infinity : TAG : STUNDE)) await this.mt.aboLoeschen(a.endpoint);
     const geraete = new Set(abos.map((a) => a.gruppe)), dran = [];
     for (const [k, w] of wahlen) {
       const id = k.slice(WAHL.length); if (!geraete.has(id)) { await st.delete([k, GEPRUEFT + id]); continue; }   // abgemeldet: Auswahl geht mit
@@ -57,19 +57,15 @@ export class Schneemelder extends DurableObject {
       if (was === 'loeschen' && heute && (abo.fehler || 0) >= GRENZEN.fehlerGrenze - 1) return;
       return this.mt.ergebnisMerken(abo, was, ...rest);
     } };
-    const raus = await faelligeSenden({ speicher, env: this.env, faellige, zahl: 1, ttl: 4 * 3600 });
+    const raus = [];   // einzeln, damit ein Fehler bei einem Gerät die anderen nicht aufhält
+    for (const f of faellige) try { raus.push(...await faelligeSenden({ speicher, env: this.env, faellige: [f], zahl: 1, ttl: 4 * 3600 })); } catch (e) { console.error('Senden:', e.message); }
     for (const r of raus) if (!(r.ergebnis && !r.gesendet && r.ergebnis.fehler)) { const d = dran.find((x) => r.schluessel.endsWith(x.id)); await st.put(GEPRUEFT + d.id, d.marke); }
     return raus;
   }
 
-  zuViel(ip) {
-    const n = Date.now(); if (this.zugriffe.size > 5000) this.zugriffe.clear();
-    let z = this.zugriffe.get(ip); if (!z || z.bis < n) this.zugriffe.set(ip, z = { bis: n + 600e3, n: 0 }); return ++z.n > BREMSE;
-  }
   async fetch(request) {
     const pfad = new URL(request.url).pathname.slice(1), kopf = request.headers;
     await weckerStellen(this.ctx.storage, TAKT);
-    if (request.method !== 'GET' && this.zuViel(kopf.get('cf-connecting-ip') || '?')) return json(429, { fehler: 'Zu viele Anfragen. Bitte in zehn Minuten noch einmal.' });
     if (pfad.startsWith(API)) return this.routen(request, { pfad: pfad.slice(API.length), start: this.env.MITTEILUNGEN_START });
     if (request.method !== 'POST') return json(404, { fehler: 'Unbekannt.' });
     if (!(kopf.get('content-type') || '').startsWith('application/json')) return json(415, { fehler: 'Bitte als JSON senden.' });
@@ -100,6 +96,8 @@ export default {
     if (pfad.includes('/verwaltung/') ? herkunft : !eigen) return json(403, { fehler: 'Nicht erlaubt.' });
     const cors = eigen ? { 'Access-Control-Allow-Origin': env.HERKUNFT, Vary: 'Origin' } : {};
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'GET, POST, DELETE', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } });
+    const probe = env.MITTEILUNGEN_TESTBETRIEB === '1' && pfad.startsWith('/api/test/');
+    if (!probe && request.method !== 'GET' && !(await env.BREMSE.limit({ key: request.headers.get('cf-connecting-ip') || '?' })).success) return new Response(JSON.stringify({ fehler: 'Zu viele Anfragen. Bitte in einer Minute noch einmal.' }), { status: 429, headers: { 'Content-Type': 'application/json; charset=utf-8', ...cors } });
     const a = await env.MELDER.get(env.MELDER.idFromName('powder')).fetch(new Request('https://objekt.intern' + pfad, { method: request.method, headers: request.headers, body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body }));
     const h = new Headers(a.headers); for (const [k, v] of Object.entries(cors)) h.set(k, v);
     return new Response(a.body, { status: a.status, headers: h });
