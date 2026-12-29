@@ -3,9 +3,12 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
 const { webkit } = require('playwright');
 const W = path.join(__dirname, '..'), PORT = +process.env.PORT || 8894, U = 'http://localhost:' + PORT + '/';
 const F = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixturen/werte.json')));
-const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
-const srv = http.createServer((q, r) => { let p = new URL(q.url, U).pathname; if (p === '/') p = '/index.html'; try { const b = fs.readFileSync(path.join(W, p)); r.writeHead(200, { 'content-type': T[path.extname(p)] || 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); } });
+// Künstliche Farbflächen: Westhälfte 25 cm Schnee, Osthälfte 8 l Regen
+const Karten = require('../tools/karten.js'), GR = Karten.G, JETZT = Math.floor(F.jetzt / 1000), KARTE = Karten.png(Float32Array.from({ length: Karten.N }, (_, i) => i % GR.b < GR.b / 2 ? 25 : 0), Float32Array.from({ length: Karten.N }, (_, i) => i % GR.b < GR.b / 2 ? 0 : 8));
+const INDEX = (alter) => JSON.stringify({ stand: JETZT - alter * 3600, grenzen: GR, stuecke: [], karten: Karten.plan(JETZT).filter((k) => k.art !== 'gefallen' || k.n < 3).map((k) => ({ ...k, datei: k.art + '-' + k.n + '.png' })) });
+const srv = http.createServer((q, r) => { let p = new URL(q.url, U).pathname; if (p === '/') p = '/index.html'; if (p.startsWith('/karten/')) { r.writeHead(200); return r.end(p.endsWith('.json') ? INDEX(2) : KARTE); } try { const b = fs.readFileSync(path.join(W, p)); r.writeHead(200, { 'content-type': T[path.extname(p)] || 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); } });
 let gut = 0, schlecht = 0, b;
 async function seite(opt = {}, init) {
   const c = await b.newContext({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', ...opt });
@@ -42,8 +45,29 @@ async function einTest(name, f, opt, init) {
   await test('Start: Karte, nächste 3 Tage, alle 20 Gebiete in den Marken, nur 2 Abrufe', async (p, st) => {
     await fertig(p); assert.equal(st.abrufe.length, 2); assert.equal(await p.textContent('#tage-text'), 'Nächste 3 Tage');
     const n = await p.$$eval('.marke-punkt', (m) => m.reduce((s, x) => s + 1 + +(x.querySelector('.marke-mehr')?.textContent || 0), 0)); assert.equal(n, 20);
-    assert.ok(await p.$$eval('.marke-punkt', (m) => { const k = document.getElementById('karte').getBoundingClientRect(); return m.every((x) => { const r = x.getBoundingClientRect(); return r.left >= k.left && r.right <= k.right && r.top >= k.top && r.bottom <= k.bottom; }); }), 'Marke liegt außerhalb der Karte');
-    assert.ok(await p.$$eval('.leaflet-tile-loaded', (k) => k.length) > 0, 'Kartenkacheln fehlen');
+    assert.ok(await p.$$eval('.marke-punkt', (m) => { const k = document.getElementById('karte').getBoundingClientRect(); return m.every((x) => { const r = x.getBoundingClientRect(); return r.left >= k.left && r.right <= k.right && r.top >= k.top && r.bottom <= document.getElementById('legende').getBoundingClientRect().top; }); }), 'Marke liegt außerhalb der Karte oder unter der Skala');
+    assert.equal(await p.$$eval('.leaflet-relief-pane img', (k) => k.length), 1, 'Gelände fehlt');
+  });
+  const farbe = (p, x, y) => p.evaluate(([a, b]) => { const c = document.querySelector('.leaflet-schnee-pane canvas'); if (!c || c.style.visibility === 'hidden') return null; return [...c.getContext('2d').getImageData(c.width * a, c.height * b, 1, 1).data].join(); }, [x, y]);
+  const flaeche = async (p) => { for (let i = 0; i < 60; i++) { await p.clock.runFor(150); if (await farbe(p, .2, .5)) return; await p.waitForTimeout(50); } assert.fail('Farbfläche fehlt: ' + await p.textContent('#karte-hinweis')); };
+  await test('Farbfläche: Schnee und Regen in den Farben der Skala, Tipp zeigt die Zentimeter', async (p) => {
+    await fertig(p); await flaeche(p); const rgb = (s) => p.$eval(s, (e) => getComputedStyle(e).backgroundColor.match(/\d+/g).join() + ',255');
+    assert.equal(await farbe(p, .2, .5), await rgb('.legende [data-stufe="5"]')); assert.equal(await farbe(p, .8, .5), await rgb('.legende [data-regen="2"]')); assert.equal(await p.isVisible('#karte-hinweis'), false);
+    const k = await p.locator('#karte').boundingBox(); await p.touchscreen.tap(k.x + 40, k.y + 150); await p.clock.runFor(600); assert.match(await p.textContent('.leaflet-popup-content'), /^25 cm Neuschnee/);
+  });
+  await test('Ohne passende Fläche steht der Grund da, die Zahlen bleiben', async (p) => {
+    await fertig(p); await flaeche(p); await p.fill('#tage', '9'); await p.clock.runFor(400); await warte(p, () => /nächsten 7 Tage/.test(document.getElementById('karte-hinweis').textContent)); assert.equal(await farbe(p, .2, .5), null);
+    await p.tap('[data-art=gefallen]'); await p.clock.runFor(400); await warte(p, () => /letzten 2 Tage/.test(document.getElementById('karte-hinweis').textContent)); await p.fill('#tage', '2'); await flaeche(p); assert.ok((await p.$$('.marke-punkt')).length > 5);
+  });
+  for (const [was, antwort, text] of [['veraltet', { body: INDEX(15) }, /nicht aktuell/], ['fehlt', { status: 404, body: '' }, /nicht erreichbar/], ['kaputt', { body: '{"karten":1}' }, /nicht erreichbar/]]) await test('Kartenverzeichnis ' + was + ': App läuft weiter', async (p, st, c) => {
+    await c.route('**/karten/index.json', (r) => r.fulfill(antwort)); await p.reload(); await fertig(p); await p.clock.runFor(400); for (let i = 0; i < 40 && !text.test(await p.textContent('#karte-hinweis')); i++) { await p.clock.runFor(150); await p.waitForTimeout(40); }
+    assert.match(await p.textContent('#karte-hinweis'), text); assert.ok((await p.$$('.marke-punkt')).length > 5);
+  });
+  await test('Einzelner Tag gilt für Karte, Satz und Übersicht; Summe bringt den Regler zurück', async (p) => {
+    await fertig(p); assert.deepEqual(await p.$$eval('#tag button', (b) => b.map((x) => x.textContent)), ['Summe', 'Di', 'Mi', 'Do', 'Fr']); await p.locator('#tag button').nth(3).tap();
+    assert.equal(await p.isVisible('#tage'), false); assert.match(await p.textContent('#satz'), /^Donnerstag, 31\.12\.: /); await flaeche(p); await p.tap('#tab-liste');
+    const erst = await p.$eval('.rang li button', (b) => b.getAttribute('aria-label')); assert.match(erst, /Donnerstag: Berg/); assert.equal(await p.$$eval('.rang li:first-child .an', (a) => a.length) <= 1, true);
+    await p.locator('#tag button').first().tap(); assert.equal(await p.isVisible('#tage'), true); await p.tap('[data-art=heute]'); assert.equal(await p.isVisible('#tag'), false);
   });
   await test('Zeitraum wirkt auf Karte und Übersicht gleich, Reihenfolge stimmt', async (p) => {
     await fertig(p); await p.tap('[data-art=gefallen]'); await p.fill('#tage', '14');
@@ -119,7 +143,7 @@ async function einTest(name, f, opt, init) {
     await test(`Kein Überlauf ${b2} × ${h}${gross ? ', große Schrift' : ''}`, async (p) => {
       if (gross) await p.addStyleTag({ content: 'html{font-size:130%}' }); await fertig(p);
       const breit = () => p.evaluate(() => { const v = innerWidth, aus = []; document.querySelectorAll('body *').forEach((e) => { if (e.closest('#karte, svg, .nur-sr') || !e.getClientRects().length) return; const r = e.getBoundingClientRect(); if (r.right > v + 1 || r.left < -1) aus.push(e.className + ' ' + Math.round(r.right)); }); return aus.slice(0, 4); });
-      const teil = () => p.evaluate(() => [...document.querySelectorAll('.tg summary > span, .g-drei div, .steuer-art button, .tg-teile > div, .legende')].filter((e) => e.getClientRects().length && e.scrollWidth > e.clientWidth + 2).map((e) => e.textContent).slice(0, 4));
+      const teil = () => p.evaluate(() => [...document.querySelectorAll('.tg summary > span, .g-drei div, .steuer-art button, .legende span, .tg-teile > div, .legende')].filter((e) => e.getClientRects().length && e.scrollWidth > e.clientWidth + 2).map((e) => e.textContent).slice(0, 4));
       assert.deepEqual(await breit(), []); assert.deepEqual(await teil(), []); const k = await p.locator('#karte').boundingBox(); assert.ok(k.height >= 150, 'Karte nur ' + k.height);
       await p.evaluate(() => { document.querySelector('#tab-liste').click(); }); assert.deepEqual(await breit(), []);
       await p.evaluate(() => { document.querySelector('[data-id=kitzsteinhorn]').click(); document.querySelector('.tg details').open = true; }); assert.deepEqual(await breit(), []); assert.deepEqual(await teil(), []);
@@ -133,8 +157,9 @@ async function einTest(name, f, opt, init) {
   });
   await test('Service Worker: App startet ohne Netz und lässt fremde Speicher in Ruhe', async (p, st, c) => {
     await p.evaluate(async () => { await caches.open('wetterlage-8'); await caches.open('powder-alt'); await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; });
+    await warte(p, () => navigator.serviceWorker.controller); await p.reload(); await fertig(p); await flaeche(p); await warte(p, async () => (await (await caches.open('powder-karten')).keys()).length === 2);
     await warte(p, async () => !(await caches.has('powder-alt'))); assert.equal(await p.evaluate(() => caches.has('wetterlage-8')), true);
-    await new Promise((r) => { srv.close(r); srv.closeAllConnections(); }); await p.reload(); assert.equal(await p.textContent('h1'), 'Powder'); await new Promise((r) => srv.listen(PORT, r));
+    await new Promise((r) => { srv.close(r); srv.closeAllConnections(); }); await p.reload(); assert.equal(await p.textContent('h1'), 'Powder'); await flaeche(p); await new Promise((r) => srv.listen(PORT, r));
   }, { serviceWorkers: 'allow' }, null, true);
   await Promise.all(laufend);
   await b.close(); srv.close(); console.log(`${gut} bestanden, ${schlecht} fehlgeschlagen`); process.exit(schlecht ? 1 : 0);

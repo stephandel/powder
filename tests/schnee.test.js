@@ -36,11 +36,11 @@ test('fehlende Werte sind nicht null Zentimeter', () => {
 });
 test('Anzeige und Farbstufe passen zusammen', () => {
   assert.deepEqual([0, 0.2, 0.6, 4.6, 19.4, 19.6, 130].map(S.cmText), ['0', '<1', '1', '5', '19', '20', '130']);
-  assert.deepEqual([0, 0.2, 0.6, 4.6, 19.4, 19.6, 130].map(S.stufe), [0, 0, 1, 2, 3, 4, 7]);
+  assert.deepEqual([0, 0.2, 0.6, 4.6, 19.4, 19.6, 130].map(S.stufe), [0, 0, 1, 2, 4, 5, 11]);
 });
 test('Rangliste: meiste cm zuerst, ohne Daten ans Ende', () => {
   const g = ['a', 'b', 'c'].map((id) => ({ id, name: id }));
-  const r = S.rangliste(g, { a: { t0: T0, berg: Array(720).fill(0), tal: [] }, c: einser }, 'kommt', 2, JETZT);
+  const r = S.rangliste(g, { a: { t0: T0, berg: Array(720).fill(0), tal: [] }, c: einser }, S.fenster('kommt', 2, JETZT));
   assert.deepEqual(r.map((x) => x.g.id), ['c', 'a', 'b']); assert.equal(r[0].berg, 48); assert.equal(r[2].berg, null);
 });
 test('stärkster Tag liegt im Fenster', () => {
@@ -65,4 +65,13 @@ test('Gebietsliste: 20 Favoriten, eindeutige Kennungen, sinnvolle Werte', () => 
   assert.equal(GEBIETE_START.length, 20); assert.ok(GEBIETE_KATALOG.length > 800);
   assert.equal(new Set(GEBIETE_KATALOG.map((g) => g.id)).size, GEBIETE_KATALOG.length);
   for (const g of GEBIETE_KATALOG) assert.ok(g.lat > 45.7 && g.lat < 55.1 && g.lon > 5.9 && g.lon < 17.2 && g.berg >= g.tal && g.berg < 4000 && g.kurz, JSON.stringify(g));
+});
+test('Farbfläche: gleicher Zeitraum wie die Zahlen, Einzeltag am Datum erkannt, Veraltetes nicht', () => {
+  const k = (art, n, f) => ({ art, n, von: f.von, bis: f.bis }), ix = { stand: JETZT, karten: [k('kommt', 3, S.fenster('kommt', 3, JETZT)), k('tag', 0, S.tagFenster(JETZT, 0)), k('tag', 1, S.tagFenster(JETZT, 1)), k('tag', 2, S.tagFenster(JETZT, 2))] };
+  const w = (art, tage, tag) => ({ art, tage, tag: tag || 0 }), morgen = S.mitternacht(JETZT, 1);
+  assert.equal(S.flaecheFuer(ix, w('kommt', 3), JETZT), ix.karten[0]); assert.equal(S.flaecheFuer(ix, w('kommt', 9), JETZT), null); assert.equal(S.flaecheFuer(ix, w('gefallen', 3), JETZT), null);
+  assert.equal(S.flaecheFuer(ix, w('heute', 3), JETZT), ix.karten[1]); assert.equal(S.flaecheFuer(ix, w('kommt', 3, morgen), JETZT), ix.karten[2]);
+  ix.stand = JETZT + 12 * 3600; const spaet = morgen + 3600;   // Tageswechsel: Karte von gestern Abend
+  assert.equal(S.flaecheFuer(ix, w('heute', 3), spaet), ix.karten[2]); assert.equal(S.zeitraum(w('kommt', 3, morgen), spaet).bis - spaet > 2 * 86400, true);
+  assert.equal(S.flaecheFuer(ix, w('kommt', 3), JETZT + 27 * 3600), null); assert.equal(S.flaecheFuer(null, w('heute', 3), JETZT), null);
 });

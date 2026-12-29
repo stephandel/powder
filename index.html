@@ -40,6 +40,7 @@
       <button type="button" role="radio" data-art="heute">Heute</button>
       <button type="button" role="radio" data-art="kommt">Kommt</button>
     </div>
+    <div class="segment steuer-art steuer-tag" id="tag" role="radiogroup" aria-label="Summe oder einzelner Tag"></div>
     <div class="steuer-tage" id="tage-zeile">
       <label for="tage" id="tage-text"></label>
       <input type="range" id="tage" min="1" max="14" step="1">
@@ -51,7 +52,8 @@
     <div class="karte-huelle">
       <div id="karte" aria-label="Karte der Skigebiete mit Neuschnee in Zentimetern"></div>
       <button type="button" class="karte-alle glas" id="karte-alle">Alle zeigen</button>
-      <div class="legende glas" id="legende" aria-label="Farben: Neuschnee am Berg in Zentimetern"></div>
+      <div class="legende glas" id="legende"></div>
+      <p class="karte-hinweis glas" id="karte-hinweis" role="status" hidden></p>
       <p class="karte-offline glas" id="karte-offline" role="status" hidden>Ohne Netz fehlt der Kartenhintergrund.</p>
     </div>
   </section>
@@ -77,12 +79,16 @@
     <div class="liste liste-text">
       <p>Die Zentimeter kommen aus Wettermodellen, gerechnet für die Höhe von Berg und Tal. Kalter Schnee wird dabei lockerer und damit höher gerechnet als nasser. Auch „Gefallen“ ist gerechnet und nicht am Berg gemessen. Der Schneebericht des Gebiets kann abweichen.</p>
       <p>„Gefallen“ und „Kommt“ zählen ganze 24 Stunden ab jetzt, „Heute“ den Tag von 0 bis 24 Uhr.</p>
+      <p>Die Farbfläche auf der Karte kommt vom Deutschen Wetterdienst und wird viermal am Tag neu gerechnet, die Zahlen kommen von Open-Meteo. Beide können voneinander abweichen: Die Fläche rechnet mit einem geglätteten Gelände, die Zahl mit der echten Höhe des Berges. Ab dem dritten Tag ist die Fläche gröber.</p>
+      <p>Die Fläche für „Gefallen“ wird seit dem 28.12.2026 gesammelt und reicht darum anfangs nicht 14 Tage zurück. Sie reicht 7 Tage voraus.</p>
       <p>Ab dem achten Tag ist die Vorhersage nur ein grober Trend.</p>
       <p>Diese App sagt nichts über Lawinengefahr. Dafür gilt der Lawinenlagebericht der Region.</p>
     </div>
     <h2 class="gruppe-titel">Quellen</h2>
     <div class="liste liste-text">
       <p>Wetterdaten: Open-Meteo.com (CC BY 4.0)</p>
+      <p>Farbfläche: Deutscher Wetterdienst (CC BY 4.0), bearbeitet</p>
+      <p>Gelände: Terrain Tiles von Mapzen, u. a. mit Daten von SRTM, EU-DEM (Copernicus) und data.gv.at. Grenzen und Orte: Natural Earth</p>
       <p>Karte und Skigebiete: © OpenStreetMap-Mitwirkende (ODbL), Gebiete über OpenSkiMap.org</p>
       <p>Kartentechnik: Leaflet</p>
       <p id="version"></p>
@@ -119,6 +125,8 @@
 <script src="gebiete.js"></script>
 <script src="schnee.js"></script>
 <script src="version.js"></script>
+<script src="karte-grund.js"></script>
+<script src="flaeche.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

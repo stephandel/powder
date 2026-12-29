@@ -1,0 +1,36 @@
+# Rechnet viermal am Tag die Schneekarten aus den offenen Daten des DWD und veröffentlicht sie zusammen mit der App.
+# Läuft auch bei jedem Push auf main. GitHub schaltet Zeitpläne nach 60 Tagen ohne Änderung im Projekt ab.
+name: Karten und Veröffentlichung
+on:
+  schedule:
+    - cron: '23 5,11,17,23 * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  karten:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.seite.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: App zusammenstellen
+        run: |
+          mkdir _site
+          git ls-files -z | grep -zvE '^(\.github|tests|tools|entwuerfe)/|^\.gitignore$' | xargs -0 cp --parents -t _site
+      - name: Karten rechnen
+        run: node tools/karten.js _site https://stephandel.github.io/powder/
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+      - id: seite
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

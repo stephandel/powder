@@ -1,42 +1,38 @@
-/* powder.css – alles, was nur Powder hat. Farben der Schneemenge: ein Blau in Stufen, hell nach dunkel; im Dunkelmodus umgekehrt,
-   damit viel Schnee immer am stärksten auffällt. Zahl steht immer dabei, Farbe trägt nie allein. */
+/* powder.css – alles, was nur Powder hat. Farben der Schneemenge: elf kräftige Stufen wie auf gängigen Schneekarten,
+   hell und dunkel gleich. Die Zahl steht immer dabei oder kommt per Tipp, Farbe trägt nie allein. */
 :root {
   --oben-frei: 0px;
   --kopf-ist: calc(var(--kopf-hoehe) + var(--safe-top) + var(--oben-frei));
   --s-1: #8A94A3; --s-1t: #000;
   --s0: #E9EDF2; --s0t: #26303F;
-  --sn1: #CCE3FD; --sn1t: #0C1626;
-  --sn2: #9DC8F7; --sn2t: #0C1626;
-  --sn3: #6AABF1; --sn3t: #0C1626;
-  --sn4: #338CED; --sn4t: #000;
-  --sn5: #2370CD; --sn5t: #fff;
-  --sn6: #1757AC; --sn6t: #fff;
-  --sn7: #0E3D7E; --sn7t: #fff;
+  --sn1: #D4F03A; --sn2: #3FCB3A; --sn3: #FFB020; --sn4: #2FE0C0; --sn5: #22B4FF; --sn6: #1F55F0;
+  --sn7: #F562F0; --sn8: #FFF02A; --sn9: #FF7A1A; --sn10: #F0147E; --sn11: #7A0A86;
   --balken: #1B64BE; --marke-rand: #fff;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --s-1: #6D7888; --s-1t: #000;
     --s0: #3A4557; --s0t: #fff;
-    --sn1: #1B64BE; --sn1t: #fff;
-    --sn2: #338CED; --sn2t: #000;
-    --sn3: #519CED; --sn3t: #000;
-    --sn4: #84B9F3; --sn4t: #000;
-    --sn5: #B6D5F8; --sn5t: #000;
-    --sn6: #DCEBFC; --sn6t: #000;
-    --sn7: #FFFFFF; --sn7t: #000;
     --balken: #84B9F3; --marke-rand: #0B1526;
   }
 }
 [data-stufe="-1"] { --f: var(--s-1); --ft: var(--s-1t); }
 [data-stufe="0"] { --f: var(--s0); --ft: var(--s0t); }
-[data-stufe="1"] { --f: var(--sn1); --ft: var(--sn1t); }
-[data-stufe="2"] { --f: var(--sn2); --ft: var(--sn2t); }
-[data-stufe="3"] { --f: var(--sn3); --ft: var(--sn3t); }
-[data-stufe="4"] { --f: var(--sn4); --ft: var(--sn4t); }
-[data-stufe="5"] { --f: var(--sn5); --ft: var(--sn5t); }
-[data-stufe="6"] { --f: var(--sn6); --ft: var(--sn6t); }
-[data-stufe="7"] { --f: var(--sn7); --ft: var(--sn7t); }
+[data-stufe="1"] { --f: var(--sn1); --ft: #000; }
+[data-stufe="2"] { --f: var(--sn2); --ft: #000; }
+[data-stufe="3"] { --f: var(--sn3); --ft: #000; }
+[data-stufe="4"] { --f: var(--sn4); --ft: #000; }
+[data-stufe="5"] { --f: var(--sn5); --ft: #000; }
+[data-stufe="6"] { --f: var(--sn6); --ft: #fff; }
+[data-stufe="7"] { --f: var(--sn7); --ft: #000; }
+[data-stufe="8"] { --f: var(--sn8); --ft: #000; }
+[data-stufe="9"] { --f: var(--sn9); --ft: #000; }
+[data-stufe="10"] { --f: var(--sn10); --ft: #000; }
+[data-stufe="11"] { --f: var(--sn11); --ft: #fff; }
+[data-regen="1"] { --f: #D3DFF0; --ft: #000; }
+[data-regen="2"] { --f: #AFC4E3; --ft: #000; }
+[data-regen="3"] { --f: #86A5D2; --ft: #000; }
+[data-regen="4"] { --f: #6C92CA; --ft: #000; }
 
 /* iOS 27 zeichnet in der Home-Bildschirm-App den Streifen unter der Statusleiste weich: Kopfzeile dort tiefer (Bibliothek, Falle 1) */
 @media (display-mode: standalone) and (orientation: portrait) and (max-width: 767px) { :root { --oben-frei: 30px; } }
@@ -51,6 +47,7 @@ body::before { background: var(--bg); }
 .steuer { background: var(--bg-2); border-radius: var(--r-kachel); padding: var(--s2) var(--s3); margin-block-end: var(--s2); }
 .steuer-art { display: flex; }
 .steuer-art button { flex: 1; padding: 0 var(--s1); }
+.steuer-tag { margin-block-start: var(--s2); } .steuer-tag button { flex: 1 1 auto; padding: 0; }
 .steuer-tage { display: grid; grid-template-columns: 9.5em 1fr; align-items: center; gap: var(--s2); min-block-size: var(--tap); font-size: var(--fs-subhead); font-weight: 600; }
 .steuer-tage input { inline-size: 100%; min-inline-size: 0; block-size: var(--tap); margin: 0; accent-color: var(--akzent); }
 .satz { margin: var(--s1) 0; font-size: var(--fs-subhead); line-height: 1.3; min-block-size: 2.6em; }
@@ -69,7 +66,7 @@ body[data-reiter="karte"] .inhalt { block-size: 100dvh; display: flex; flex-dire
 .marke { display: flex; align-items: center; justify-content: center; }
 .marke-punkt {
   min-inline-size: 36px; block-size: 36px; padding: 0 6px; border-radius: 18px; display: flex; align-items: center; justify-content: center; position: relative;
-  background: var(--f); color: var(--ft); box-shadow: 0 0 0 2px var(--marke-rand), 0 2px 6px rgba(0,0,0,.35);
+  background: #fff; color: #0C1626; box-shadow: 0 0 0 1px rgba(12,22,38,.25), 0 2px 6px rgba(0,0,0,.35);
   font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums;
 }
 .marke-mehr { position: absolute; inset-block-start: -9px; inset-inline-end: -9px; min-inline-size: 18px; block-size: 18px; border-radius: 9px; padding: 0 3px; background: var(--label); color: var(--bg-2); font-size: 0.6875rem; line-height: 18px; text-align: center; }
@@ -79,10 +76,16 @@ body[data-reiter="karte"] .inhalt { block-size: 100dvh; display: flex; flex-dire
 }
 .marke-name.oben { inset-block-start: auto; inset-block-end: 52px; }
 .karte-alle { position: absolute; z-index: 500; inset-block-start: var(--s2); inset-inline-end: var(--s2); min-block-size: var(--tap); padding: 0 var(--s4); border-radius: var(--r-chip); font-size: var(--fs-subhead); font-weight: 600; background: var(--leiste-bg); }
-.legende { position: absolute; z-index: 500; inset-block-end: 24px; inset-inline-start: var(--s2); display: flex; align-items: center; padding: 4px 6px; border-radius: 10px; background: var(--leiste-bg); font-size: 0.6875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.legende span { min-inline-size: 26px; padding: 2px 3px; text-align: center; background: var(--f); color: var(--ft); }
-.legende span:first-child { border-radius: 6px 0 0 6px; } .legende span:last-of-type { border-radius: 0 6px 6px 0; }
-.legende b { margin-inline-start: 5px; font-weight: 600; }
+.legende { position: absolute; z-index: 500; inset-block-end: 36px; inset-inline: var(--s2); max-inline-size: 480px; padding: 4px; border-radius: 10px; background: var(--leiste-bg); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.legende div { display: flex; align-items: center; gap: 1px; } .legende div + div { margin-block-start: 2px; }
+.legende span { flex: 1; min-inline-size: 0; padding: 1px 0; text-align: center; background: var(--f); color: var(--ft); }
+.legende b { flex: none; padding-inline: 2px 5px; font-weight: 600; }
+.karte-hinweis { position: absolute; z-index: 500; inset-block-start: var(--s2); inset-inline: var(--s2) 130px; margin: 0; padding: var(--s2) var(--s3); border-radius: var(--r-button); font-size: var(--fs-footnote); line-height: 1.3; background: var(--leiste-bg); }
+.leaflet-schnee-pane { mix-blend-mode: multiply; } .leaflet-schnee-pane.nah { mix-blend-mode: normal; opacity: .55; }
+.leaflet-relief-pane { background: none; }
+.ort { font: 500 0.6875rem/1 var(--font); color: #28323F; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+#karte .leaflet-popup-content { font: var(--fs-subhead)/1.35 var(--font); margin: 12px 16px; } #karte .leaflet-popup-content b { font-size: var(--fs-title3); }
+#karte .leaflet-popup-content-wrapper, #karte .leaflet-popup-tip { background: var(--bg-2); color: var(--label); }
 .karte-offline { position: absolute; z-index: 500; inset-block-start: var(--s2); inset-inline: var(--s2) 130px; margin: 0; padding: var(--s2) var(--s3); border-radius: var(--r-button); font-size: var(--fs-footnote); background: var(--leiste-bg); }
 
 /* Rangliste */
@@ -145,6 +148,7 @@ body[data-reiter="karte"] .inhalt { block-size: 100dvh; display: flex; flex-dire
   :root { --kopf-ist: calc(var(--kopf-quer) + var(--safe-top)); }
   .kopf { min-height: calc(var(--kopf-quer) + var(--safe-top)); }
   body[data-reiter="karte"] .inhalt { flex-direction: row; gap: var(--s2); }
-  body[data-reiter="karte"] .steuer { flex: 0 0 250px; margin: 0; overflow-y: auto; }
+  .legende { inset-block-end: 22px; }
+  body[data-reiter="karte"] .steuer { flex: 0 0 290px; margin: 0; overflow-y: auto; }
   body[data-reiter="karte"] .steuer-tage { grid-template-columns: 1fr; gap: 0; }
 }

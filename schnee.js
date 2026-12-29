@@ -5,8 +5,8 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var STD = 3600, TAG = 86400, ZONE = 'Europe/Berlin';   // gilt für Österreich, Schweiz und Deutschland gleich
-  var MAX_TAGE = 14;
-  var STUFEN = [1, 5, 10, 20, 40, 70, 100];   // cm, ab denen die nächste Farbe gilt
+  var MAX_TAGE = 14, EINZELTAGE = 4;
+  var STUFEN = [1, 5, 10, 15, 20, 30, 40, 50, 70, 90, 120];   // cm, ab denen die nächste Farbe gilt
 
   var form = new Intl.DateTimeFormat('en-US', { timeZone: ZONE, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
   function teile(sek) { var t = {}; form.formatToParts(new Date(sek * 1000)).forEach(function (p) { t[p.type] = +p.value; }); return t; }
@@ -43,12 +43,22 @@
     for (var n = -MAX_TAGE; n <= MAX_TAGE; n++) { var f = tagFenster(jetzt, n); aus.push({ n: n, von: f.von, bis: f.bis, cm: summe(d.t0, d[hoehe || 'berg'], f.von, f.bis) }); }
     return aus;
   }
+  // Zeitraum der Auswahl { art, tage, tag }: tag = Mitternacht eines einzelnen Tages unter „Kommt“, 0 = Summe
+  function zeitraum(w, jetzt) {
+    for (var k = 1; w.art === 'kommt' && w.tag && k <= EINZELTAGE; k++) if (mitternacht(jetzt, k) === w.tag) return tagFenster(jetzt, k);
+    return fenster(w.art, w.tage, jetzt);
+  }
+  // Farbfläche zum Zeitraum aus dem Verzeichnis der Karten; ein Tag wird am Datum erkannt, damit er auch nach Mitternacht stimmt
+  function flaecheFuer(ix, w, jetzt) {
+    if (!ix || jetzt - ix.stand > 14 * STD) return null;
+    var f = zeitraum(w, jetzt), tag = w.art === 'heute' || (w.art === 'kommt' && w.tag === f.von);
+    return ix.karten.filter(function (k) { return tag ? k.art === 'tag' && k.von === f.von : k.art === w.art && k.n === w.tage; })[0] || null;
+  }
   function stufe(cm) { if (cm == null) return -1; var r = Math.round(cm), s = 0; while (s < STUFEN.length && r >= STUFEN[s]) s++; return s; }
   function cmText(cm) { if (cm == null) return '–'; if (cm < 0.05) return '0'; return cm < 0.5 ? '<1' : String(Math.round(cm)); }
 
   // Rangliste: meiste cm am Berg zuerst, bei Gleichstand Tal, dann Name; Gebiete ohne Werte ans Ende
-  function rangliste(gebiete, daten, art, n, jetzt) {
-    var f = fenster(art, n, jetzt);
+  function rangliste(gebiete, daten, f) {
     return gebiete.map(function (g) {
       var d = daten[g.id];
       return { g: g, berg: d ? summe(d.t0, d.berg, f.von, f.bis) : null, tal: d ? summe(d.t0, d.tal, f.von, f.bis) : null };
@@ -108,5 +118,5 @@
     return { code: code, max: d.max[i], min: d.min[i], boe: d.boe[i], sonne: std };
   }
 
-  return { STUFEN: STUFEN, MAX_TAGE: MAX_TAGE, TAG: TAG, ZONE: ZONE, mitternacht: mitternacht, volleStunde: volleStunde, summe: summe, mittel: mittel, fenster: fenster, tagFenster: tagFenster, tage: tage, stufe: stufe, cmText: cmText, rangliste: rangliste, staerksterTag: staerksterTag, buendeln: buendeln, neuschnee: neuschnee, umformen: umformen, tageswerte: tageswerte };
+  return { STUFEN: STUFEN, MAX_TAGE: MAX_TAGE, TAG: TAG, ZONE: ZONE, mitternacht: mitternacht, volleStunde: volleStunde, summe: summe, mittel: mittel, fenster: fenster, zeitraum: zeitraum, flaecheFuer: flaecheFuer, EINZELTAGE: EINZELTAGE, tagFenster: tagFenster, tage: tage, stufe: stufe, cmText: cmText, rangliste: rangliste, staerksterTag: staerksterTag, buendeln: buendeln, neuschnee: neuschnee, umformen: umformen, tageswerte: tageswerte };
 });

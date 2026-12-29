@@ -4,11 +4,11 @@
   var $ = function (id) { return document.getElementById(id); }, esc = PW.esc, cm = Schnee.cmText;
   var FRISCH = 3600, MAX_GEBIETE = 60;   // Werte gelten 1 Stunde; Obergrenze schont das Abruf-Limit von Open-Meteo
   var STERN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1L3.2 9.6l6.1-.8z"/></svg>';
-  var ANFANG = { art: 'kommt', tage: 3 };
+  var ANFANG = { art: 'kommt', tage: 3, tag: 0 };
   var KATALOG = Object.create(null); GEBIETE_KATALOG.forEach(function (g) { KATALOG[g.id] = g; });
 
   // Kaltstart: Auswahl immer auf Anfang; nur Gebiete und letzte Werte bleiben
-  var wahl = { art: ANFANG.art, tage: ANFANG.tage }, reiter = 'karte', offenesGebiet = null;
+  var wahl = { art: ANFANG.art, tage: ANFANG.tage, tag: 0 }, reiter = 'karte', offenesGebiet = null;
   var ids = PW.merk('gebiete'); if (!Array.isArray(ids)) ids = GEBIETE_START.map(function (g) { return g.id; });
   ids = ids.filter(function (id) { return KATALOG[id]; });
   var daten = Object.create(null), alt = PW.merk('werte-1') || {};   // je Gebiet { stand, t0, berg[], tal[], … }; Kaputtes aus dem Speicher fällt weg
@@ -56,17 +56,24 @@
 
   // ---------- Zeitraum ----------
   function tageWort(n) { return n === 1 ? '24 Stunden' : n + ' Tage'; }
-  function zeitraumText() { return wahl.art === 'heute' ? 'heute' : (wahl.art === 'gefallen' ? 'letzte ' : 'nächste ') + tageWort(wahl.tage); }
+  function einzeltag() { return wahl.art === 'kommt' && wahl.tag && Schnee.zeitraum(wahl, jetzt()).von === wahl.tag ? wahl.tag : 0; }
+  function rangJetzt(d) { return Schnee.rangliste(meine(), d, Schnee.zeitraum(wahl, jetzt())); }
+  function zeitraumText() { return einzeltag() ? PW.wtagLang(wahl.tag + 43200) : wahl.art === 'heute' ? 'heute' : (wahl.art === 'gefallen' ? 'letzte ' : 'nächste ') + tageWort(wahl.tage); }
+  var tagStand = '';
   function steuerZeigen() {
     $('art').querySelectorAll('button').forEach(function (b) { var an = b.dataset.art === wahl.art; b.setAttribute('aria-checked', an); b.tabIndex = an ? 0 : -1; });
-    $('tage-zeile').hidden = wahl.art === 'heute';
+    var tag = einzeltag(), n = jetzt(), h = '<button type="button" role="radio" data-tag="0" aria-checked="' + !tag + '"' + (tag ? ' tabindex="-1"' : '') + '>Summe</button>';
+    for (var k = 1; k <= Schnee.EINZELTAGE; k++) { var v = Schnee.mitternacht(n, k); h += '<button type="button" role="radio" data-tag="' + v + '" aria-checked="' + (v === tag) + '"' + (v === tag ? '' : ' tabindex="-1"') + ' aria-label="' + PW.wtagLang(v + 43200) + '">' + PW.wtag(v + 43200) + '</button>'; }
+    $('tag').hidden = wahl.art !== 'kommt'; if (tagStand !== h) { $('tag').innerHTML = h; tagStand = h; }
+    $('tage-zeile').hidden = wahl.art === 'heute' || !!tag;
     $('tage').value = wahl.tage; $('tage').setAttribute('aria-valuetext', zeitraumText());
     $('tage-text').textContent = wahl.art === 'gefallen' ? 'Letzte ' + tageWort(wahl.tage) : 'Nächste ' + tageWort(wahl.tage);
   }
   function satz(rang, d) {
     if (!ids.length) return 'Noch keine Gebiete. Tippe oben rechts auf die Lupe.';
     if (!rang.length || rang[0].berg == null) return fehler || (laedt ? 'Werte werden geladen …' : 'Keine Werte vorhanden.');
-    var top = rang[0], n = jetzt();
+    var top = rang[0], n = jetzt(), tag = einzeltag();
+    if (tag) return PW.wtagLang(tag + 43200) + ', ' + PW.datum(tag + 43200) + ': ' + (top.berg < 0.5 ? 'kaum Neuschnee in deinen Gebieten.' : 'am meisten ' + top.g.kurz + ', ' + cm(top.berg) + ' cm.');
     if (top.berg < 0.5) return wahl.art === 'gefallen' ? 'In deinen Gebieten ist kaum Schnee gefallen.' : wahl.art === 'heute' ? 'Heute fällt in deinen Gebieten kaum Schnee.' : 'In deinen Gebieten ist kaum Neuschnee in Sicht.';
     var s = 'Am meisten: ' + top.g.kurz + ', ' + cm(top.berg) + ' cm';
     if (wahl.art === 'heute') {
@@ -103,7 +110,7 @@
     return '<svg class="balken' + (gross ? ' balken-gross' : '') + '" viewBox="0 0 ' + B + ' ' + h + '"' + (gross ? '' : ' height="' + h + '" preserveAspectRatio="none"') + ' aria-hidden="true">' + s + '</svg>';
   }
   function listeZeigen(rang, d) {
-    var n = jetzt(), f = Schnee.fenster(wahl.art, wahl.tage, n), max = 10, reihen = {};
+    var n = jetzt(), f = Schnee.zeitraum(wahl, n), max = 10, reihen = {};
     rang.forEach(function (r) { if (d[r.g.id]) { reihen[r.g.id] = Schnee.tage(d[r.g.id], n); reihen[r.g.id].forEach(function (t) { if (t.cm > max) max = t.cm; }); } });
     $('rang').innerHTML = rang.map(function (r) {
       return '<li><button type="button" data-id="' + r.g.id + '" aria-label="' + esc(r.g.name + ', ' + zeitraumText() + ': Berg ' + (r.berg == null ? 'keine Werte' : cm(r.berg) + ' cm, Tal ' + cm(r.tal) + ' cm')) + '">' +
@@ -122,17 +129,18 @@
     var kacheln = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 13, referrerPolicy: 'origin', attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Open-Meteo' });
     kacheln.on('tileerror', function () { $('karte-offline').hidden = navigator.onLine !== false; });
     kacheln.on('tileload', function () { $('karte-offline').hidden = true; });
-    kacheln.addTo(karte); schicht = L.layerGroup().addTo(karte);
+    Flaeche.bauen(karte, kacheln); schicht = L.layerGroup().addTo(karte);
     karte.on('zoomend', markenZeigen);
+    karte.on('click', function (e) { Flaeche.tipp(e.latlng); });
     if (window.ResizeObserver) new ResizeObserver(function () { if (reiter === 'karte') karte.invalidateSize({ pan: false }); }).observe($('karte'));
   }
   function einpassen(liste) {
     if (!karte || !liste.length) return;
-    karte.fitBounds(L.latLngBounds(liste.map(function (g) { return [g.lat, g.lon]; })), { paddingTopLeft: [30, 40], paddingBottomRight: [30, 55], maxZoom: 11, animate: false });
+    karte.fitBounds(L.latLngBounds(liste.map(function (g) { return [g.lat, g.lon]; })), { paddingTopLeft: [30, 40], paddingBottomRight: [30, $('karte').clientHeight - $('legende').offsetTop + 26], maxZoom: 11, animate: false });
   }
   function markenZeigen() {
     if (!karte || reiter !== 'karte') return;
-    var rang = Schnee.rangliste(meine(), gueltig(), wahl.art, wahl.tage, jetzt());
+    var rang = rangJetzt(gueltig());
     var punkte = rang.map(function (r) { var p = karte.latLngToLayerPoint([r.g.lat, r.g.lon]); return { x: p.x, y: p.y, cm: r.berg == null ? -1 : r.berg, r: r }; });
     var b = Schnee.buendeln(punkte, 36), belegt = b.map(function (m) { return [m.x - 20, m.y - 20, m.x + 20, m.y + 20]; });
     schicht.clearLayers();
@@ -144,7 +152,7 @@
         belegt.push(box); frei = l[0]; return true;
       });
       var text = (r.berg == null ? r.g.name + ', keine Werte' : r.g.name + ', ' + cm(r.berg) + ' cm') + (mehr ? ', und ' + mehr + ' weitere mit weniger' : '');
-      var marke = L.marker([r.g.lat, r.g.lon], { zIndexOffset: 1000 - i * 10, keyboard: true, icon: L.divIcon({ className: 'marke', iconSize: [44, 44], html: '<span class="marke-punkt" data-stufe="' + Schnee.stufe(r.berg) + '">' + cm(r.berg) + (mehr ? '<span class="marke-mehr">+' + mehr + '</span>' : '') + '</span>' + (frei ? '<span class="marke-name ' + frei + '">' + esc(r.g.kurz) + '</span>' : '') }) });
+      var marke = L.marker([r.g.lat, r.g.lon], { zIndexOffset: 1000 - i * 10, keyboard: true, icon: L.divIcon({ className: 'marke', iconSize: [44, 44], html: '<span class="marke-punkt">' + cm(r.berg) + (mehr ? '<span class="marke-mehr">+' + mehr + '</span>' : '') + '</span>' + (frei ? '<span class="marke-name ' + frei + '">' + esc(r.g.kurz) + '</span>' : '') }) });
       function auf() { if (mehr && karte.getZoom() < 11) einpassen(m.punkte.map(function (p) { return p.r.g; })); else gebietOeffnen(r.g.id); }
       marke.on('click', auf); marke.on('keypress', function (e) { if (e.originalEvent.key === 'Enter') auf(); });
       schicht.addLayer(marke); var el = marke.getElement(); if (el) { el.setAttribute('aria-label', text); el.setAttribute('role', 'button'); }
@@ -240,10 +248,10 @@
 
   // ---------- Anzeige ----------
   function zeigen() {
-    var d = gueltig(), rang = Schnee.rangliste(meine(), d, wahl.art, wahl.tage, jetzt());
+    var d = gueltig(), rang = rangJetzt(d);
     standZeigen(); steuerZeigen(); $('satz').textContent = satz(rang, d);
     if (reiter === 'liste') listeZeigen(rang, d);
-    if (reiter === 'karte') { karteBauen(); if (karte) { if (!eingepasst && ids.length) { karte.invalidateSize({ pan: false }); einpassen(meine()); eingepasst = true; } markenZeigen(); } }
+    if (reiter === 'karte') { karteBauen(); if (karte) { if (!eingepasst && ids.length) { karte.invalidateSize({ pan: false }); einpassen(meine()); eingepasst = true; } markenZeigen(); Flaeche.zeigen(wahl, jetzt()); } }
     if (offenesGebiet) gebietZeigen();
   }
   function reiterZeigen(r) {
@@ -251,11 +259,12 @@
     ['karte', 'liste', 'mehr'].forEach(function (x) { $('reiter-' + x).hidden = x !== r; var t = $('tab-' + x); t.setAttribute('aria-selected', x === r); t.tabIndex = x === r ? 0 : -1; });
     $('mehr-meldung').textContent = ''; window.scrollTo(0, 0); if (r === 'karte' && karte) karte.invalidateSize({ pan: false }); zeigen();
   }
-  function aufAnfang() { wahl.art = ANFANG.art; wahl.tage = ANFANG.tage; eingepasst = false; }
+  function aufAnfang() { wahl.art = ANFANG.art; wahl.tage = ANFANG.tage; wahl.tag = 0; eingepasst = false; }
 
   // ---------- Bedienung ----------
   document.querySelectorAll('[data-ikon]').forEach(function (el) { el.insertAdjacentHTML('afterbegin', Ikon(el.dataset.ikon)); });
-  $('legende').innerHTML = [0].concat(Schnee.STUFEN).map(function (v, i) { return '<span data-stufe="' + i + '">' + v + '</span>'; }).join('') + '<b>cm</b>';
+  function skala(name, werte, art) { return '<div role="img" aria-label="' + name + ' ab ' + werte.join(', ') + '"><b aria-hidden="true">' + name + '</b>' + werte.map(function (v, i) { return '<span aria-hidden="true" data-' + art + '="' + (i + 1) + '">' + v + '</span>'; }).join('') + '</div>'; }
+  $('legende').innerHTML = skala('cm', Schnee.STUFEN, 'stufe') + skala('Regen (l)', Flaeche.REGEN, 'regen');
   $('version').textContent = 'Powder ' + PW_VERSION.app + ' (Build ' + PW_VERSION.build + ')';
   $('art').addEventListener('click', function (e) { var b = e.target.closest('[data-art]'); if (b) { wahl.art = b.dataset.art; zeigen(); } });
   function pfeile(leiste, wahlFn) {
@@ -264,6 +273,12 @@
       e.preventDefault(); var z = k[(i + r + k.length) % k.length]; wahlFn(z); z.focus();
     });
   }
+  function tagWaehlen(b) { wahl.tag = +b.dataset.tag; zeigen(); }
+  $('tag').addEventListener('click', function (e) { var b = e.target.closest('[data-tag]'); if (b) { var t = b.dataset.tag, f = document.activeElement === b; tagWaehlen(b); if (f) $('tag').querySelector('[data-tag="' + t + '"]').focus(); } });
+  $('tag').addEventListener('keydown', function (e) {
+    var r = { ArrowRight: 1, ArrowLeft: -1 }[e.key], b = e.target.closest('[data-tag]'); if (!r || !b) return; e.preventDefault();
+    var k = [].slice.call(this.children), t = k[(k.indexOf(b) + r + k.length) % k.length].dataset.tag; wahl.tag = +t; zeigen(); this.querySelector('[data-tag="' + t + '"]').focus();
+  });
   pfeile($('art'), function (b) { wahl.art = b.dataset.art; zeigen(); });
   pfeile($('tabbar'), function (b) { reiterZeigen(b.dataset.reiter); });
   $('tage').addEventListener('input', function () { wahl.tage = +this.value; zeigen(); });

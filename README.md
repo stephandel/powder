@@ -6,16 +6,26 @@ Web-App fürs Snowboarden: Wo ist in den letzten 1 bis 14 Tagen wie viel Neuschn
 - `schnee.js` rechnet (Summen, Zeitfenster, Schneedichte, Rangliste), ohne Bildschirm und mit Node prüfbar.
 - `app.js` holt die Werte, zeichnet Karte, Übersicht, Gebiet und Suche.
 - `gebiete.js`: 20 Startgebiete und ein Katalog aller benannten Gebiete mit Liften.
+- `flaeche.js` färbt die Schneefläche der Karte. Die Bilder dazu rechnet `tools/karten.js` aus Modelldaten des DWD (`tools/grib.js` entpackt sie).
 - `sw.js` hält die App offline bereit. Vor jeder Veröffentlichung `node tools/bauen.js` ausführen (erhöht die Build-Nummer).
 - Gestaltung (`base.css`, `tokens.css`, `app.css`, `symbole.js`, `ikonen.js`) stammt aus der App Wetterlage.
 
 ## Schneemengen
 Alle Werte kommen aus Wettermodellen, auch „Gefallen“. Open-Meteo rechnet fest 0,7 cm Schnee je Liter Wasser. Kalter Schnee liegt lockerer, darum rechnet Powder mit der Schneedichte nach Hedstrom und Pomeroy (1998). Vergleich am 28.12.2026 mit 44 Schweizer SLF-Stationen über 7 Tage: Summe 104 % der Stationswerte (feste 0,7: 60 %), mittlere Abweichung je Station 9,3 cm (vorher 13,8 cm). Das Zeitfenster der SLF-Tageswerte ist nicht dokumentiert; die Zahlen gelten für „8 Uhr bis 8 Uhr“, mit „0 bis 24 Uhr“ sind es 91 % (feste 0,7: 53 %). An Tagen mit 10 cm und mehr ist die mittlere Abweichung mit 9,9 cm genauso groß wie vorher. Das ist eine einzige Woche und nur die Schweiz; einzelne Tage können deutlich danebenliegen.
 
+## Farbige Karte und Veröffentlichung
+`.github/workflows/karten.yml` läuft viermal am Tag und bei jedem Push auf `main`: App zusammenstellen, Karten rechnen, beides auf GitHub Pages veröffentlichen. Die Karten liegen nur in der veröffentlichten App unter `karten/`, nicht im Git.
+- Modelle: ICON-D2 (2 km) für Gefallenes und die ersten 48 Stunden, dann ICON-EU (7 km) bis 5 Tage, dann ICON (13 km). Schneedichte wie bei den Zahlen.
+- Der DWD hält nur etwa einen Tag vor. „Gefallen“ wird darum seit dem 28.12.2026 in 3-Stunden-Stücken gesammelt; jeder Lauf übernimmt sie aus der laufenden App. Ist sie nicht erreichbar, bricht der Lauf ab, statt das Gesammelte zu verlieren.
+- Fällt der DWD aus, bleiben die alten Karten. Nach 14 Stunden zeigt die App sie nicht mehr an und sagt das.
+- GitHub schaltet Zeitpläne nach 60 Tagen ohne Änderung im Projekt ab; dann unter „Actions“ wieder einschalten.
+
 ## Testen
 `npm test` (Rechentests und Abläufe in WebKit mit aufgezeichneten Werten, ohne Netz).
 
 ## Quellen
 - Wetterdaten: Open-Meteo.com (CC BY 4.0)
+- Farbfläche: Deutscher Wetterdienst (CC BY 4.0), bearbeitet
+- Gelände: Terrain Tiles von Mapzen, u. a. mit SRTM, EU-DEM (Copernicus), data.gv.at; Grenzen und Orte: Natural Earth
 - Karte und Skigebiete: © OpenStreetMap-Mitwirkende (ODbL), Gebiete über OpenSkiMap.org, Stand 28.12.2026
 - Kartentechnik: Leaflet (BSD-2-Clause)
