@@ -1,0 +1,13 @@
+{
+  // Mitteilungs-Dienst von Powder. Veröffentlichen nur über server/veroeffentlichen.sh (Schlüssel aus _privat/, nie im Projekt).
+  "name": "powder-mitteilungen",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "MELDER", "class_name": "Schneemelder" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Schneemelder"] }],
+  // Nur eigene Meldezeilen, keine Aufruf-Adressen
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  "vars": { "VAPID_PUBLIC_KEY": "BDQswSBjxWjhe7O8b_4iZKXU92BUiT-jP4NS0lY3A90aHPyhdRWzAKZPdevlycS88V0Y2ovkq7q3hio9E0861Uc", "VAPID_SUBJECT": "https://stephandel.github.io/powder/", "MITTEILUNGEN_START": "https://stephandel.github.io/powder/", "HERKUNFT": "https://stephandel.github.io" }
+}

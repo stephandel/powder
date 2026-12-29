@@ -199,12 +199,14 @@
   }
 
   // ---------- Meine Gebiete und Suche ----------
+  function gebieteMerken() { PW.merk('gebiete', ids); document.dispatchEvent(new Event('powder-gebiete')); }   // meldung.js gibt sie an den Mitteilungs-Dienst weiter
+  window.Powder = { gebiete: function () { return ids.slice(); } };
   function umschalten(id) {
     var i = ids.indexOf(id);
     if (i >= 0) ids.splice(i, 1);
     else if (ids.length >= MAX_GEBIETE) return 'Mehr als ' + MAX_GEBIETE + ' Gebiete gehen nicht. Entferne zuerst eines.';
     else ids.push(id);
-    PW.merk('gebiete', ids); zeigen(); laden();
+    gebieteMerken(); zeigen(); laden();
     return KATALOG[id].name + (i >= 0 ? ' ist entfernt.' : ' ist aufgenommen.');
   }
   function glatt(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/([aou])e/g, '$1').replace(/[^a-z0-9]+/g, ' ').trim(); }
@@ -257,6 +259,7 @@
   function reiterZeigen(r) {
     reiter = r; document.body.dataset.reiter = r;
     ['karte', 'liste', 'mehr'].forEach(function (x) { $('reiter-' + x).hidden = x !== r; var t = $('tab-' + x); t.setAttribute('aria-selected', x === r); t.tabIndex = x === r ? 0 : -1; });
+    if (r === 'mehr') document.dispatchEvent(new Event('powder-mehr'));
     $('mehr-meldung').textContent = ''; window.scrollTo(0, 0); if (r === 'karte' && karte) karte.invalidateSize({ pan: false }); zeigen();
   }
   function aufAnfang() { wahl.art = ANFANG.art; wahl.tage = ANFANG.tage; wahl.tag = 0; eingepasst = false; }
@@ -304,7 +307,7 @@
   document.querySelectorAll('[data-zu]').forEach(function (b) { b.addEventListener('click', function () { zurueck(); }); });
   $('mehr-start').addEventListener('click', function () {
     var neu = GEBIETE_START.filter(function (g) { return ids.indexOf(g.id) < 0; }).slice(0, MAX_GEBIETE - ids.length);
-    neu.forEach(function (g) { ids.push(g.id); }); PW.merk('gebiete', ids); eingepasst = false; zeigen(); laden();
+    neu.forEach(function (g) { ids.push(g.id); }); gebieteMerken(); eingepasst = false; zeigen(); laden();
     $('mehr-meldung').textContent = neu.length ? neu.length + ' Gebiete wieder aufgenommen.' : 'Alle 20 Startgebiete sind schon dabei.';
   });
   $('mehr-zurueck').addEventListener('click', function () { aufAnfang(); zeigen(); $('mehr-meldung').textContent = 'Zeitraum und Karte stehen wieder auf Anfang.'; });

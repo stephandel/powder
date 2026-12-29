@@ -152,3 +152,9 @@ body[data-reiter="karte"] .inhalt { block-size: 100dvh; display: flex; flex-dire
   body[data-reiter="karte"] .steuer { flex: 0 0 290px; margin: 0; overflow-y: auto; }
   body[data-reiter="karte"] .steuer-tage { grid-template-columns: 1fr; gap: 0; }
 }
+
+/* Mitteilung bei Neuschnee */
+.m-text { margin: 0; padding-block: var(--s3); font-size: var(--fs-subhead); line-height: var(--lh); }
+#meldung [hidden] { display: none; }
+.m-knopf { color: var(--akzent); } .m-knopf:disabled { opacity: .5; }
+#meldung select { appearance: none; -webkit-appearance: none; text-align: center; text-align-last: center; font: inherit; color: var(--akzent); background: var(--fuellung); border: 0; border-radius: var(--r-button); min-block-size: var(--tap); padding-inline: var(--s3); }

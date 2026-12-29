@@ -2,3 +2,5 @@ node_modules
 bilder/
 .DS_Store
 entwuerfe/
+_privat/
+.wrangler/

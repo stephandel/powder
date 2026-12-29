@@ -30,3 +30,10 @@ Alle Werte kommen aus Wettermodellen, auch „Gefallen“. Open-Meteo rechnet fe
 - Gelände: Terrain Tiles von Mapzen, u. a. mit SRTM, EU-DEM (Copernicus), data.gv.at; Grenzen und Orte: Natural Earth
 - Karte und Skigebiete: © OpenStreetMap-Mitwirkende (ODbL), Gebiete über OpenSkiMap.org, Stand 28.12.2026
 - Kartentechnik: Leaflet (BSD-2-Clause)
+
+## Mitteilung bei Neuschnee
+- `server/` ist ein eigener kleiner Dienst bei Cloudflare (`powder-mitteilungen`), Baustein M217 der Bibliothek. Ein Wecker prüft alle 5 Minuten, wer dran ist: je Gerät einmal am Tag zur gewählten Uhrzeit (6 bis 21 Uhr), Menge 5 bis 50 cm, nächste 24 Stunden am Berg, gerechnet mit demselben `schnee.js` wie die App. Bei Ausfällen wird drei Stunden lang nachgeholt.
+- In der App: `meldung.js` (Bedienung), `mitteilungen.js` und `sw-mitteilungen.js` (Kopien aus der Bibliothek). Der Dienst wird erst gefragt, wenn jemand „Mehr“ öffnet oder Mitteilungen an hat.
+- Gespeichert werden Mitteilungs-Adresse mit Schlüsseln, zufällige Gerätekennung, Gebiete, Menge und Uhrzeit. Höchstens 200 Geräte, Bremse je Anschluss, Aufrufe nur von der Seite der App.
+- Schlüssel nur in `_privat/` (nicht im Projekt). Veröffentlichen mit Okay: `FREIGABE=ja server/veroeffentlichen.sh`.
+- Tests: `node --test tests/regeln.test.mjs`, `node tests/dienst.test.mjs` (startet den Dienst lokal).

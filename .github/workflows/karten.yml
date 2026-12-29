@@ -28,7 +28,7 @@ jobs:
       - name: App zusammenstellen
         run: |
           mkdir _site
-          git ls-files -z | grep -zvE '^(\.github|tests|tools|entwuerfe)/|^(\.gitignore|package\.json|README\.md|FEATURES\.md)$' | xargs -0 cp --parents -t _site
+          git ls-files -z | grep -zvE '^(\.github|tests|tools|entwuerfe|server)/|^(\.gitignore|package\.json|README\.md|FEATURES\.md)$' | xargs -0 cp --parents -t _site
       - name: Karten rechnen
         run: |
           node --version

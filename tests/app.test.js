@@ -16,6 +16,7 @@ async function seite(opt = {}, init) {
   await c.route((u) => u.hostname !== 'localhost', async (r) => {
     const u = new URL(r.request().url());
     if (u.hostname === 'tile.openstreetmap.org') return r.fulfill({ contentType: 'image/png', body: PNG });
+    if (u.hostname === 'powder-mitteilungen.stephanhandel.workers.dev') return r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' }, json: {} });   // Tests mit Mitteilungen stellen den Dienst selbst nach
     if (u.hostname !== 'api.open-meteo.com') { st.fehler.push('fremd: ' + u.hostname); return r.abort(); }
     st.abrufe.push(u); const kopf = { 'access-control-allow-origin': '*' };
     if (st.netz === 'aus') return r.abort('internetdisconnected');
@@ -160,6 +161,34 @@ async function einTest(name, f, opt, init) {
     assert.ok(await oben('.steuer') >= await unten('.kopf'), 'Kopfzeile verdeckt die Zeitraum-Wahl'); assert.ok(await unten('#karte') <= await oben('.tabbar'), 'Karte ragt unter die Tab-Leiste');
     await p.tap('#tab-mehr'); assert.ok(await oben('#reiter-mehr .gruppe-titel') >= await unten('.kopf'));
   });
+  // Nachgestelltes Handy mit Mitteilungen: Erlaubnis, Anmeldung und rote Zahl; der Dienst antwortet aus dem Test
+  const HANDY = (erlaubnis) => `(() => { const l = localStorage, sub = { endpoint: 'https://web.push.apple.com/x', toJSON: () => ({ endpoint: 'https://web.push.apple.com/x', keys: { p256dh: 'p', auth: 'a' } }), unsubscribe: async () => { l.removeItem('t-sub'); return true; } };
+    const reg = { pushManager: { getSubscription: async () => l.getItem('t-sub') ? sub : null, subscribe: async () => { l.setItem('t-sub', '1'); return sub; } } };
+    Object.defineProperty(navigator, 'serviceWorker', { value: { register: async () => reg, ready: Promise.resolve(reg), addEventListener() { } } }); window.PushManager = function () { };
+    window.Notification = { get permission() { return l.getItem('t-erl') || 'default'; }, requestPermission: async () => { l.setItem('t-erl', '${erlaubnis}'); return '${erlaubnis}'; } };
+    window.ZAHL = []; navigator.setAppBadge = async (n) => { ZAHL.push(n); }; navigator.clearAppBadge = async () => { ZAHL.push(0); }; })()`;
+  const dienst = async (c) => { const d = { rufe: [], aus: false, wahl404: 0 }; await c.route((u) => u.hostname === 'powder-mitteilungen.stephanhandel.workers.dev', (r) => { const q = r.request(), pf = new URL(q.url()).pathname.replace('/api/', ''), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h }); d.rufe.push([q.method() + ' ' + pf, q.postDataJSON()]); if (d.aus) return r.abort(); if (pf === 'wahl' && d.wahl404-- > 0) return r.fulfill({ status: 404, headers: h, json: {} });
+    return r.fulfill({ headers: h, json: pf.endsWith('schluessel') ? { publicKey: 'BAAA' } : { ok: true } }); }); d.wahlen = () => d.rufe.filter((x) => x[0] === 'POST wahl').map((x) => x[1]); return d; };
+  const mehr = async (p) => { await p.tap('#tab-mehr'); await warte(p, () => document.getElementById('meldung').dataset.zustand !== 'laedt'); };
+  await test('Mitteilungen: Dienst erst unter „Mehr“ gefragt; einschalten, Menge und Uhrzeit ändern, Gebiet ändern, ausschalten', async (p, st, c) => {
+    const d = await dienst(c); await fertig(p); assert.equal(d.rufe.length, 0); await mehr(p); assert.equal(await p.isVisible('#m-schwelle'), false); await p.tap('#m-an'); await warte(p, () => /18 Uhr, wenn mindestens 20 cm/.test(document.getElementById('m-meldung').textContent));
+    let w = d.wahlen(); assert.equal(w.length, 1); assert.match(w[0].geraet, /^[a-f0-9]{32}$/); assert.equal(w[0].wahl.schwelle, 20); assert.equal(w[0].wahl.uhr, '18:00'); assert.equal(w[0].wahl.gebiete.length, 20);
+    await p.selectOption('#m-schwelle', '30'); await p.selectOption('#m-uhr', '07:00'); await warte(p, () => document.getElementById('m-meldung').textContent === 'Gespeichert.'); await p.tap('#mehr-suche'); await p.fill('#suche', 'feldberg'); await p.tap('[data-stern]'); 
+    for (let i = 0; i < 40 && d.wahlen().length < 4; i++) await p.waitForTimeout(50); w = d.wahlen().at(-1).wahl; assert.equal(w.schwelle, 30); assert.equal(w.uhr, '07:00'); assert.notEqual(w.gebiete.length, 20);
+    await p.reload(); await p.clock.runFor(1200); await fertig(p); await warte(p, () => ZAHL.includes(0)); await mehr(p); assert.equal(await p.inputValue('#m-schwelle'), '30'); assert.equal(await p.inputValue('#m-uhr'), '07:00');
+    await p.tap('#m-probe'); await warte(p, () => /^Gesendet/.test(document.getElementById('m-meldung').textContent)); for (const s of ['#m-schwelle', '#m-uhr', '#m-probe', '#m-aus']) assert.ok((await p.locator(s).boundingBox()).height >= 44, s);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await p.tap('#m-aus'); await warte(p, () => document.getElementById('m-an').offsetParent); assert.ok(d.rufe.some((x) => x[0] === 'DELETE mitteilungen/abo')); assert.equal(await p.isVisible('#m-schwelle'), false);
+  }, {}, HANDY('granted'));
+  await test('Mitteilungen: Dienst weg oder Gerät dort vergessen: ehrliche Meldung, Nachholen beim nächsten Öffnen', async (p, st, c) => {
+    const d = await dienst(c); await fertig(p); await mehr(p); await p.tap('#m-an'); await warte(p, () => /^Eingeschaltet/.test(document.getElementById('m-meldung').textContent));
+    d.aus = true; await p.selectOption('#m-schwelle', '50'); await warte(p, () => /noch nicht beim Dienst/.test(document.getElementById('m-meldung').textContent)); d.aus = false; d.wahl404 = 1; const n = d.wahlen().length;
+    await p.reload(); await p.clock.runFor(1200); await fertig(p); for (let i = 0; i < 60 && d.wahlen().length < n + 2; i++) await p.waitForTimeout(50); assert.equal(d.wahlen().at(-1).wahl.schwelle, 50); assert.equal(d.wahlen().length, n + 2); assert.ok(d.rufe.filter((x) => x[0] === 'POST mitteilungen/abo').length >= 2);
+  }, {}, HANDY('granted'));
+  await test('Mitteilungen: gesperrt zeigt den Weg in die Einstellungen; im Safari-Tab der Hinweis zum Home-Bildschirm', async (p, st, c) => {
+    const d = await dienst(c); await fertig(p); await mehr(p); await p.tap('#m-an'); await warte(p, () => /gesperrt/.test(document.getElementById('m-hinweis').textContent)); assert.equal(await p.isVisible('#m-an'), false); assert.equal(d.wahlen().length, 0);
+    const c2 = await b.newContext({ viewport: { width: 402, height: 874 }, serviceWorkers: 'block' }); await dienst(c2); const q = await c2.newPage(); await q.route((u) => u.hostname !== 'localhost' && !u.hostname.endsWith('workers.dev'), (r) => r.abort()); await q.addInitScript('delete window.PushManager; delete window.Notification'); await q.goto(U); await q.click('#tab-mehr'); await q.waitForFunction(() => /Home-Bildschirm/.test(document.getElementById('m-hinweis').textContent), null, { timeout: 8000 }); assert.equal(await q.isVisible('#m-an'), false); await c2.close();
+  }, {}, HANDY('denied'));
   await test('Service Worker: App startet ohne Netz und lässt fremde Speicher in Ruhe', async (p, st, c) => {
     await p.evaluate(async () => { await caches.open('wetterlage-8'); await caches.open('powder-alt'); await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; });
     await warte(p, () => navigator.serviceWorker.controller); await p.reload(); await fertig(p); await flaeche(p); await warte(p, async () => (await (await caches.open('powder-karten')).keys()).length === 2);

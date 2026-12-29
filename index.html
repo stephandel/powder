@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://powder-mitteilungen.stephanhandel.workers.dev; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Powder – Neuschnee im Überblick</title>
 <meta name="description" content="Neuschnee in Skigebieten in Österreich, der Schweiz und Deutschland: gefallen, heute und kommend, auf der Karte und als Rangliste.">
 <meta name="theme-color" content="#F7FAFF" media="(prefers-color-scheme: light)">
@@ -70,6 +70,17 @@
       <button type="button" class="zeile-knopf" id="mehr-suche"><span class="zeile-text">Gebiete hinzufügen oder entfernen</span><span data-ikon="chevron" class="zeile-ikon zeile-pfeil"></span></button>
       <button type="button" class="zeile-knopf" id="mehr-start"><span class="zeile-text">Die 20 Startgebiete wieder aufnehmen</span></button>
     </div>
+    <h2 class="gruppe-titel">Mitteilung bei Neuschnee</h2>
+    <div class="liste" id="meldung" data-zustand="laedt">
+      <p class="m-text">Powder meldet sich einmal am Tag, wenn in den nächsten 24 Stunden in einem deiner Gebiete viel Schnee fällt.</p>
+      <p class="m-text" id="m-hinweis" hidden></p>
+      <button type="button" class="zeile-knopf m-knopf" id="m-an" hidden>Mitteilungen einschalten</button>
+      <label class="zeile-wahl m-an" hidden><span>Ab</span><select id="m-schwelle"></select></label>
+      <label class="zeile-wahl m-an" hidden><span>Uhrzeit</span><select id="m-uhr"></select></label>
+      <button type="button" class="zeile-knopf m-knopf m-an" id="m-probe" hidden>Probe-Mitteilung senden</button>
+      <button type="button" class="zeile-knopf m-knopf m-an" id="m-aus" hidden>Mitteilungen ausschalten</button>
+    </div>
+    <p class="hinweis-zeile" id="m-meldung" role="status"></p>
     <h2 class="gruppe-titel">Auswahl</h2>
     <div class="liste">
       <button type="button" class="zeile-knopf" id="mehr-zurueck"><span class="zeile-text">Alles zurücksetzen<small>Zeitraum und Karte auf Anfang, deine Gebiete bleiben</small></span></button>
@@ -91,6 +102,7 @@
       <p>Gelände: Terrain Tiles von Mapzen, u. a. mit Daten von SRTM, EU-DEM (Copernicus) und data.gv.at. Grenzen und Orte: Natural Earth</p>
       <p>Karte und Skigebiete: © OpenStreetMap-Mitwirkende (ODbL), Gebiete über OpenSkiMap.org</p>
       <p>Kartentechnik: Leaflet</p>
+      <p>Mitteilungen: Nur wenn du sie einschaltest, speichert ein kleiner Dienst bei Cloudflare die Mitteilungs-Adresse deines Geräts, deine Gebiete, Menge und Uhrzeit. Ausschalten löscht sie.</p>
       <p id="version"></p>
     </div>
   </section>
@@ -128,5 +140,6 @@
 <script src="karte-grund.js"></script>
 <script src="flaeche.js"></script>
 <script src="app.js"></script>
+<script type="module" src="meldung.js"></script>
 </body>
 </html>
