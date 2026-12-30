@@ -45,11 +45,12 @@ body::before { background: var(--bg); }
 
 /* Zeitraum */
 .steuer { background: var(--bg-2); border-radius: var(--r-kachel); padding: var(--s2) var(--s3); margin-block-end: var(--s2); }
-.steuer-art { display: flex; }
-.steuer-art button { flex: 1; padding: 0 var(--s1); }
-.steuer-tag { margin-block-start: var(--s2); } .steuer-tag button { flex: 1 1 auto; padding: 0; }
-.steuer-tage { display: grid; grid-template-columns: 9.5em 1fr; align-items: center; gap: var(--s2); min-block-size: var(--tap); font-size: var(--fs-subhead); font-weight: 600; }
-.steuer-tage input { inline-size: 100%; min-inline-size: 0; block-size: var(--tap); margin: 0; accent-color: var(--akzent); }
+:root { --kopf-hoehe: max(44px, 2.65rem); }   /* wächst mit der Schriftgröße, sonst liegt die Kopfzeile über der Auswahl */
+.steuer-art { display: flex; flex-wrap: wrap; }
+.steuer-art button { flex: 1 1 30%; min-inline-size: max-content; padding: 0 var(--s1); }
+.steuer-tag { margin-block-start: var(--s2); } .steuer-tag button { flex: 1 1 auto; min-inline-size: max-content; padding: 0 2px; }
+.steuer-tage { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); min-block-size: var(--tap); font-size: var(--fs-subhead); font-weight: 600; }
+.steuer-tage label { flex: 0 1 9.5em; } .steuer-tage input { flex: 1 1 120px; min-inline-size: 0; block-size: var(--tap); margin: 0; accent-color: var(--akzent); }
 .satz { margin: var(--s1) 0; font-size: var(--fs-subhead); line-height: 1.3; min-block-size: 2.6em; }
 body[data-reiter="mehr"] .steuer { display: none; }
 
@@ -169,7 +170,7 @@ body[data-reiter="karte"] .inhalt { block-size: 100dvh; display: flex; flex-dire
   body[data-reiter="karte"] .inhalt { flex-direction: row; gap: var(--s2); }
   .legende { inset-block-end: 22px; }
   body[data-reiter="karte"] .steuer { flex: 0 0 290px; margin: 0; overflow-y: auto; }
-  body[data-reiter="karte"] .steuer-tage { grid-template-columns: 1fr; gap: 0; }
+  body[data-reiter="karte"] .steuer-tage label { flex-basis: 100%; }
 }
 
 /* Mitteilung bei Neuschnee */
