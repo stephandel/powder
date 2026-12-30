@@ -1,6 +1,6 @@
 /* sw.js – Service Worker: Hülle der App offline bereithalten. Die Build-Nummer erhöht tools/bauen.js.
    Unter stephandel.github.io liegen mehrere Apps: es werden nur Zwischenspeicher mit „powder-“ gelöscht. */
-const BUILD = 11;
+const BUILD = 12;
 const CACHE = 'powder-' + BUILD;
 const KARTEN = 'powder-karten';   // Farbflächen: neueste aus dem Netz, sonst die zuletzt geladenen
 const HUELLE = ['./', 'index.html', 'base.css', 'tokens.css', 'app.css', 'powder.css', 'lib/leaflet.css', 'symbole.js', 'ikonen.js', 'lib/leaflet.min.js',
@@ -9,9 +9,19 @@ const HUELLE = ['./', 'index.html', 'base.css', 'tokens.css', 'app.css', 'powder
 self.MITTEILUNGEN = { appName: 'Powder', symbol: 'apple-touch-icon.png', eingebunden: true };
 importScripts('sw-mitteilungen.js');
 
-// Alle Dateien oder keine: so mischen sich nie zwei Fassungen
+// Alle Dateien oder keine: so mischen sich nie zwei Fassungen. ?v= umgeht alte Kopien im Netz; ist version.js noch von einer anderen Fassung, bricht das Einrichten ab und wird beim nächsten Öffnen wiederholt.
+async function einrichten() {
+  const c = await caches.open(CACHE);
+  try {
+    await Promise.all(HUELLE.map(async (u) => {
+      const r = await fetch(u + '?v=' + BUILD, { cache: 'reload' }); if (!r.ok) throw new Error(u + ': ' + r.status);
+      if (u === 'version.js' && !(await r.clone().text()).includes('build: ' + BUILD + ' ')) throw new Error('Fassungen gemischt');
+      await c.put(u, r);
+    }));
+  } catch (e) { await caches.delete(CACHE); throw e; }
+}
 self.addEventListener('install', (ev) => {
-  ev.waitUntil(caches.open(CACHE).then((c) => c.addAll(HUELLE.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  ev.waitUntil(einrichten().then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (ev) => {
   ev.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('powder-') && k !== CACHE && k !== KARTEN).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

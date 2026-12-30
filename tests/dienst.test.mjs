@@ -60,6 +60,10 @@ try {
     assert.equal((await ruf('GET', 'lawinen', null, { origin: 'https://boese.example' })).s, 403);
     lawAus = true; const b = await lw('2026-12-29T11:00'); assert.equal(b.quellen.tirol.am, t); assert.ok(b.quellen.tirol.berichte.length); lawAus = false; assert.equal((await lw('2026-12-29T11:05')).quellen.tirol.am, t + 65 * 60e3);
   });
+  await test('Wecker: Wetterdienst gestört hält die Lawinenberichte nicht auf, Lawinendienst gestört nicht die Mitteilung, nichts doppelt', async () => {
+    await an(8, wahl(20, '14:00')); kaputt = true; await uhr('2026-12-29T14:00'); await ruf('POST', 'test/wecker', {}); assert.equal((await ruf('GET', 'lawinen')).d.quellen.tirol.am, Date.parse('2026-12-29T14:00+01:00')); assert.equal(push.an('g8').length, 0);
+    kaputt = false; lawAus = true; await uhr('2026-12-29T14:35'); await ruf('POST', 'test/wecker', {}); await ruf('POST', 'test/wecker', {}); lawAus = false; assert.equal(push.an('g8').length, 1);
+  });
   await test('Bremse: ein Anschluss kommt nicht über 20 Schreibzugriffe je Minute hinaus, ein anderer geht weiter', async () => {
     const s = []; for (let i = 0; i < 45; i++) s.push((await ruf('POST', 'wahl', {})).s); assert.equal(s[0], 400); assert.ok(s.includes(429)); assert.ok(s.filter((x) => x === 400).length <= 40); ip++; assert.equal((await ruf('POST', 'wahl', {})).s, 400);
   });

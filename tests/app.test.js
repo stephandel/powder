@@ -10,10 +10,10 @@ const Karten = require('../tools/karten.js'), GR = Karten.G, JETZT = Math.floor(
 const INDEX = (alter) => JSON.stringify({ stand: JETZT - alter * 3600, grenzen: GR, stuecke: [], karten: Karten.plan(JETZT).filter((k) => k.art !== 'gefallen' || k.n < 3).map((k) => ({ ...k, datei: k.art + '-' + k.n + '.png' })) });
 const ORT = (id, o) => ({ [id]: { name: 'Teststation', hoehe: 2205, km: 8, cm: 143, zeit: JETZT - 1800, bis: JETZT + 80000, quelle: 'tirol', ...o } });
 const STATIONEN = JSON.stringify({ stand: JETZT - 3600, gebiete: { ...ORT('lech'), ...ORT('titlis', { name: '<b>Lange-Stationsbezeichnung</b> am Gletscher', km: 0, quelle: 'slf' }), ...ORT('feldberg', { cm: 30, zeit: JETZT - 170000, bis: JETZT + 9000, tag: true, quelle: 'dwd' }), ...ORT('laax', { bis: JETZT - 60 }) } });
-let fassung = 0;   // Tests zur Aktualisierung: diese Build-Nummer ausliefern
-const srv = http.createServer((q, r) => { let p = new URL(q.url, U).pathname; if (p === '/') p = '/index.html'; if (p === '/karten/stationen.json') { r.writeHead(200); return r.end(STATIONEN); } if (p.startsWith('/karten/')) { r.writeHead(200); return r.end(p.endsWith('.json') ? INDEX(2) : KARTE); } try { let b = fs.readFileSync(path.join(W, p)); if (fassung && (p === '/sw.js' || p === '/version.js')) b = String(b).replace(/(BUILD = |build: )\d+/, '$1' + fassung); r.writeHead(200, { 'content-type': T[path.extname(p)] || 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); } });
+let fassung = 0, versionAlt = 0;   // Tests zur Aktualisierung: diese Build-Nummer ausliefern
+const srv = http.createServer((q, r) => { let p = new URL(q.url, U).pathname; if (p === '/') p = '/index.html'; if (p === '/karten/stationen.json') { r.writeHead(200); return r.end(STATIONEN); } if (p.startsWith('/karten/')) { r.writeHead(200); return r.end(p.endsWith('.json') ? INDEX(2) : KARTE); } try { let b = fs.readFileSync(path.join(W, p)); if (fassung && (p === '/sw.js' || p === '/version.js')) b = String(b).replace(/(BUILD = |build: )\d+/, '$1' + (p === '/version.js' && versionAlt || fassung)); r.writeHead(200, { 'content-type': T[path.extname(p)] || 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); } });
 const LAWINEN = (o = {}) => { const ms = JETZT * 1000, b = (regionen, stufen, x) => ({ von: ms - 3600e3, bis: ms + 3600e3, regionen, stufen, probleme: ['wind_slab', 'persistent_weak_layers'], ...x });
-  return { jetzt: ms, quellen: { tirol: { am: ms - 60e3, versuch: ms, berichte: [b(['AT-07-23-02'], [{ s: 2, ab: null, unter: 2400, zeit: '' }, { s: 3, ab: 2400, unter: null, zeit: '' }])] }, slf: { am: ms - 60e3, versuch: ms, berichte: [b(['CH-5124'], [{ s: 4, ab: null, unter: null, zeit: '' }])] }, salzburg: { am: ms - 4 * 3600e3, versuch: ms, berichte: [b(['AT-05-10'], [{ s: 1, ab: null, unter: null, zeit: '' }])] }, ...o } }; };
+  return { jetzt: ms, quellen: { tirol: { am: ms - 60e3, versuch: ms, berichte: [b(['AT-07-23-02', 'AT-07-15'], [{ s: 2, ab: null, unter: 2400, zeit: '' }, { s: 3, ab: 2400, unter: null, zeit: '' }])] }, slf: { am: ms - 60e3, versuch: ms, berichte: [b(['CH-5124'], [{ s: 4, ab: null, unter: null, zeit: '' }])] }, salzburg: { am: ms - 4 * 3600e3, versuch: ms, berichte: [b(['AT-05-10'], [{ s: 1, ab: null, unter: null, zeit: '' }])] }, ...o } }; };
 let gut = 0, schlecht = 0, b;
 async function seite(opt = {}, init) {
   const c = await b.newContext({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', ...opt });
@@ -100,16 +100,26 @@ async function einTest(name, f, opt, init) {
   });
   const lawine = async (p, id) => { await fertig(p); await p.tap('#tab-liste'); await p.tap('[data-id=' + id + ']'); await warte(p, () => !/geladen/.test(document.getElementById('lawinen').textContent)); return p.textContent('#lawinen'); };
   await test('Lawinen: Stufe oben und unten, Problem, Gültigkeit, Link; Abruf erst im Gebiet', async (p, st) => {
-    await fertig(p); assert.equal(st.lawAbrufe, undefined); assert.match(await lawine(p, 'hintertux'), /^3Erheblichüber 2\.400 m2Mäßigunter 2\.400 mProbleme: Triebschnee, AltschneeGilt bis heute \d\d:\d\d · Zillertaler Alpen Nordwest · Land TirolGanzen Lawinenbericht öffnen$/);
+    await fertig(p); assert.equal(st.lawAbrufe, undefined); assert.match(await lawine(p, 'hintertux'), /^3Erheblichüber 2\.400 m2Mäßigunter 2\.400 mProbleme: Triebschnee, AltschneeGilt bis heute \d\d:\d\d · Zillertaler Alpen Nordwest · Land Tirol, abgerufen \d\d:\d\dGanzen Lawinenbericht öffnen$/);
     assert.equal(await p.getAttribute('#lawinen .law-link', 'href'), 'https://lawinen.report/bulletin/latest?region=AT-07-23-02');
     st.law = null; await p.clock.runFor(1201e3); assert.match(await p.textContent('#lawinen'), /^3Erheblich/, 'kurzer Ausfall'); await p.clock.runFor(2600e3); assert.match(await p.textContent('#lawinen'), /^(Die Stufe ist gerade nicht erreichbar|Für diese Region gibt es gerade keinen)/, 'nach einer Stunde keine alte Stufe');
+  });
+  const lange = (versatz = 0) => { const l = LAWINEN(); l.jetzt += versatz; for (const q of Object.values(l.quellen)) { q.am += versatz; for (const x of q.berichte) { x.von += versatz; x.bis += versatz + 10 * 3600e3; } } return l; };
+  await test('Lawinen: lange gültiger Bericht, aber eine Stunde nichts Neues: keine Stufe', async (p, st) => {
+    st.law = lange(); assert.match(await lawine(p, 'hintertux'), /^3Erheblich/); st.law = null; await p.clock.runFor(3000e3); assert.match(await p.textContent('#lawinen'), /^3Erheblich/); await p.clock.runFor(1300e3); assert.match(await p.textContent('#lawinen'), /^Die Stufe ist gerade nicht erreichbar/);
+  });
+  for (const h of [-3, 3]) await test('Lawinen: Uhr am Gerät geht ' + h + ' Stunden falsch, es gilt die des Dienstes', async (p, st) => { st.law = lange(-h * 3600e3); for (const x of st.law.quellen.tirol.berichte) x.bis = x.von + 2 * 3600e3; assert.match(await lawine(p, 'hintertux'), /^3Erheblich/); });
+  await test('Lawinen: Uhr zurückgestellt und Dienst weg: keine Stufe; Dienst wieder da: neu geholt', async (p, st) => {
+    const neu = async () => { await p.tap('#blatt-gebiet [data-zu]'); await warte(p, () => document.getElementById('blatt-gebiet').hidden); await p.tap('[data-id=hintertux]'); await p.waitForTimeout(150); return p.textContent('#lawinen'); };
+    st.law = lange(); assert.match(await lawine(p, 'hintertux'), /^3Erheblich/); await p.clock.runFor(1900e3); st.law = null; await p.clock.setSystemTime(F.jetzt + 900e3); assert.match(await neu(), /nicht erreichbar/); st.law = lange(); await p.clock.setSystemTime(F.jetzt + 200e3); await neu(); assert.match(await neu(), /^3Erheblich/);
   });
   await test('Lawinen: Schweiz mit Link auf slf.ch', async (p) => { assert.match(await lawine(p, 'laax'), /^4Großfür die ganze Region/); assert.equal(await p.getAttribute('#lawinen .law-text a', 'href'), 'https://www.slf.ch'); });
   for (const [id, was, muster] of [['kitzsteinhorn', 'Quelle hängt seit Stunden', /^Die Stufe ist gerade nicht erreichbar\. Das heißt nicht/], ['garmisch', 'Bayern', /^Die Stufe zeigen wir hier nicht.*Lawinenwarndienst Bayern$/], ['lech', 'Vorarlberg', /Vorarlberg$/], ['feldberg', 'ohne Bericht', /kennen wir keinen amtlichen Lawinenbericht\. Das heißt nicht/]])
     await test('Lawinen: ' + was + ' zeigt keine Stufe', async (p) => { assert.match(await lawine(p, id), muster); assert.equal(await p.$$eval('#lawinen [data-law]', (x) => x.length), 0); });
   await test('Lawinen: Dienst weg, keine Stufe, Rest bleibt', async (p, st) => { st.law = null; assert.match(await lawine(p, 'hintertux'), /nicht erreichbar/); assert.equal(await p.$$eval('.tg details', (d) => d.length), 14); });
-  for (const [b, gross] of [[320, ''], [320, '200%'], [402, '']]) await test('Lawinen: kein Überlauf im Gebiet, ' + b + ' px ' + gross, async (p) => {
-    await p.setViewportSize({ width: b, height: 700 }); if (gross) await p.addStyleTag({ content: 'html{font-size:' + gross + '!important}' }); await lawine(p, 'hintertux');
+  for (const [b, gross] of [[320, ''], [320, '200%'], [402, '']]) await test('Lawinen: kein Überlauf im Gebiet, ' + b + ' px ' + gross, async (p, st) => {
+    st.law.quellen.tirol.berichte[0].regionen.pop(); st.law.quellen.tirol.berichte.push({ ...st.law.quellen.tirol.berichte[0], regionen: ['AT-07-15'], stufen: [{ s: 4, ab: 2400, unter: null, zeit: '' }, { s: 2, ab: null, unter: 2400, zeit: '' }] });   // höhere Nachbarregion: längster Text
+    await p.setViewportSize({ width: b, height: 700 }); if (gross) await p.addStyleTag({ content: 'html{font-size:' + gross + '!important}' }); assert.match(await lawine(p, 'hintertux'), /^3Erheblich.*Im Umkreis höher: Tuxer Alpen West4Groß/);
     assert.deepEqual(await p.$$eval('.law, .law *', (l) => l.filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className)), []); assert.ok((await p.locator('.law-link').boundingBox()).height >= 44);
   });
   const messung = async (p, id) => { await fertig(p); await p.tap('#tab-liste'); await p.tap('[data-id=' + id + ']'); await warte(p, () => !/geladen/.test(document.getElementById('liegt').textContent)); return p.textContent('#liegt'); };
@@ -248,7 +258,20 @@ async function einTest(name, f, opt, init) {
   await test('Aktualisieren: aus dem Hintergrund geholt, neue Fassung erst danach da: lädt sofort; nach 3 Stunden Auswahl auf Anfang', async (p) => {
     await eingerichtet(p); await p.$eval('#tage', (e) => { e.value = 5; e.dispatchEvent(new Event('input')); }); await p.tap('#tab-liste'); fassung = 901; await wegSein(p, 4 * 3600e3); await istBuild(p, 901); await warte(p, () => document.getElementById('tage-text').textContent === 'Nächste 3 Tage');
   }, SW, zaehler, true);
-  await Promise.all(laufend); fassung = 0;
+  const holeNeue = (p) => p.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update().catch(() => { }); });
+  for (const [was, tu] of [['nach einem Tipp', (p) => p.tap('#tab-liste')], ['nach einem Klick ohne Berührung (Vorlesefunktion)', (p) => p.$eval('#tab-liste', (e) => e.click())], ['länger als 20 Sekunden offen', (p) => p.clock.fastForward(30e3)]]) {
+    await Promise.all(laufend); fassung = 900;
+    await test('Aktualisieren: ' + was + ' kein Neuladen', async (p) => { await eingerichtet(p); await tu(p); fassung = 901; await holeNeue(p); await uebernommen(p, 901); await p.waitForTimeout(500); assert.equal(await starts(p), 1); assert.equal(await build(p), 900); }, SW, zaehler, true);
+  }
+  await Promise.all(laufend); fassung = 900;
+  await test('Aktualisieren: ohne Merkzettel (sessionStorage gesperrt) lieber nicht neu laden', async (p) => { await eingerichtet(p); fassung = 901; await holeNeue(p); await uebernommen(p, 901); await p.waitForTimeout(500); assert.equal(await starts(p), 1); },
+    SW, zaehler + "; (() => { const f = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'powder-neu-geladen') throw new Error('gesperrt'); return f.call(this, k, v); }; })()", true);
+  await Promise.all(laufend); fassung = 900;
+  await test('Aktualisieren: Server liefert alte und neue Dateien gemischt: alte Fassung bleibt ganz, später kommt die neue ganz', async (p) => {
+    await eingerichtet(p); fassung = 901; versionAlt = 900; await holeNeue(p); await p.waitForTimeout(1200); assert.deepEqual(await p.evaluate(async () => (await caches.keys()).filter((k) => /^powder-\d/.test(k))), ['powder-900']); assert.equal(await starts(p), 1);
+    versionAlt = 0; await holeNeue(p); await istBuild(p, 901);
+  }, SW, zaehler, true);
+  await Promise.all(laufend); fassung = versionAlt = 0;
   await test('Service Worker: App startet ohne Netz und lässt fremde Speicher in Ruhe', async (p, st, c) => {
     await p.evaluate(async () => { await caches.open('wetterlage-8'); await caches.open('powder-alt'); await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; });
     await warte(p, () => navigator.serviceWorker.controller); await p.reload(); await fertig(p); await flaeche(p); await warte(p, async () => (await (await caches.open('powder-karten')).keys()).length === 2);

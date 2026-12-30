@@ -86,9 +86,11 @@ function zuordnen(gebiete, stationen, jetzt) {
   }
   return aus;
 }
-async function rechnen(gebiete, hol, jetzt, alt = {}) {
+// Eine Quelle, die hängt, gilt nach 75 Sekunden als ausgefallen: der ganze Schritt hat bei GitHub nur 3 Minuten
+function mitFrist(arbeit, ms) { let t; return Promise.race([arbeit, new Promise((_, f) => { t = setTimeout(() => f(new Error('keine Antwort in ' + ms / 1000 + ' s')), ms); })]).finally(() => clearTimeout(t)); }
+async function rechnen(gebiete, hol, jetzt, alt = {}, frist = 75e3) {
   const weg = [], alle = [];
-  await Promise.all(Object.keys(QUELLEN).map(async (q) => { try { for (const s of await QUELLEN[q](hol, gebiete, jetzt)) alle.push({ ...s, quelle: q }); } catch (e) { weg.push(q); console.log('::warning::Stationen ' + q + ' fehlen: ' + e.message); } }));
+  await Promise.all(Object.keys(QUELLEN).map(async (q) => { try { for (const s of await mitFrist(QUELLEN[q](hol, gebiete, jetzt), frist)) alle.push({ ...s, quelle: q }); } catch (e) { weg.push(q); console.log('::warning::Stationen ' + q + ' fehlen: ' + e.message); } }));
   const neu = zuordnen(gebiete, alle, jetzt);   // fällt eine Quelle aus, gelten ihre letzten Werte weiter, solange sie frisch sind
   for (const g of gebiete) { const a = alt[g.id]; if (a && weg.includes(a.quelle) && jetzt < a.bis) neu[g.id] = a; }
   return { stand: jetzt, gebiete: neu, weg };
@@ -103,4 +105,4 @@ async function los(ziel, adresse) {
   for (const g of w.GEBIETE_START) { const s = r.gebiete[g.id]; console.log('  ' + g.kurz.padEnd(18) + (s ? s.cm + ' cm, ' + s.name + ', ' + s.hoehe + ' m, ' + s.km + ' km, ' + s.quelle + ', ' + new Date(s.zeit * 1000).toISOString().slice(0, 16) : '–')); }
 }
 module.exports = { rechnen, zuordnen, passt, hoehe, entpacken, schoen, QUELLEN, FRISCH, FRISCH_DWD };
-if (require.main === module) los(process.argv[2], process.argv[3]).catch((e) => { console.error(e.message); process.exit(1); });
+if (require.main === module) los(process.argv[2], process.argv[3]).then(() => process.exit(0)).catch((e) => { console.error(e.message); process.exit(1); });

@@ -51,14 +51,18 @@ export const QUELLEN = {
   salzburg: jeTag('AT-05', (d) => `/eaws_bulletins/${d}/${d}-AT-05.json`),
   slf: async (ms, holen, basis) => { const j = await hol((basis || SLF) + '/api/bulletin/caaml/de/json', holen); return j ? berichte(j, 'CH-') : []; },
 };
-// Alle 30 Minuten neu; läuft der letzte Bericht ab oder klappte es nicht, alle 5 Minuten
-export function faellig(q, ms) { return !q || ms - q.versuch >= ALLE - 1000 || (ms - q.versuch >= BALD - 1000 && (q.am !== q.versuch || !q.berichte.some((b) => b.von <= ms && ms < b.bis))); }
+// Alle 30 Minuten neu; klappte es nicht oder lief der letzte Bericht gerade ab (höchstens 3 Stunden her), alle 5 Minuten. Im Sommer gibt es keine Berichte, dann reichen 30.
+export function faellig(q, ms) {
+  if (!q || ms - q.versuch >= ALLE - 1000) return true; if (ms - q.versuch < BALD - 1000) return false;
+  return q.am !== q.versuch || (!q.berichte.some((b) => b.von <= ms && ms < b.bis) && (q.berichte.length > 0 || ms - (q.ende || 0) < VERALTET));
+}
+const ende = (l, alt) => Math.max(alt || 0, ...l.map((b) => b.bis).filter((t) => t < 8e15));   // wann der letzte bekannte Bericht abläuft; 8,64e15 steht für „unlesbar“
 export async function auffrischen(stand, ms, holen = fetch, basis) {
   const neu = { ...stand }; let anders = false;
   await Promise.all(Object.keys(QUELLEN).filter((n) => faellig(stand[n], ms)).map(async (n) => {
     anders = true; const alt = stand[n];
-    try { neu[n] = { am: ms, versuch: ms, berichte: (await QUELLEN[n](ms, holen, basis)).filter((b) => b.bis > ms) }; }
-    catch (e) { console.error('Lawinenbericht ' + n + ':', e.message); neu[n] = { am: e instanceof FormFehler ? 0 : alt?.am || 0, versuch: ms, berichte: alt?.berichte || [] }; }   // am = letzter geglückter Abruf, danach richtet sich die App
+    try { const l = await QUELLEN[n](ms, holen, basis); neu[n] = { am: ms, versuch: ms, ende: ende([...l, ...(alt?.berichte || [])], alt?.ende), berichte: l.filter((b) => b.bis > ms) }; }
+    catch (e) { console.error('Lawinenbericht ' + n + ':', e.message); neu[n] = { am: e instanceof FormFehler ? 0 : alt?.am || 0, versuch: ms, ende: ende(alt?.berichte || [], alt?.ende), berichte: alt?.berichte || [] }; }   // am = letzter geglückter Abruf, danach richtet sich die App
   }));
   return anders ? neu : stand;
 }

@@ -31,9 +31,30 @@ test('Vormittag, Nachmittag und Waldgrenze stehen beide da', async () => {
   const f = kopie(FIX.tirol); for (const b of f.bulletins) b.dangerRatings = [{ mainValue: 'considerable', validTimePeriod: 'later', elevation: { upperBound: 'treeline' } }, { mainValue: 'moderate', validTimePeriod: 'later', elevation: { lowerBound: 'treeline' } }, { mainValue: 'low', validTimePeriod: 'earlier' }];
   const a = w('hintertux', await D.auffrischen({}, J, netz({ tirol: [200, f] }))), h = globalThis.Lawinen.html(a, J); assert.deepEqual(kurz(a), ['1,,', '2,wald,', '3,,wald']); assert.match(h, /Gering.*zunächst.*Erheblich.*unter der Waldgrenze, im Tagesverlauf/);
 });
-test('Nachbarregion im Umkreis: höhere Stufe geht vor und steht mit Namen da, niedrigere nicht', () => {
-  const b = (r, s) => ({ von: J - 1, bis: J + 1e6, regionen: [r], stufen: [{ s, ab: null, unter: null, zeit: '' }], probleme: [] }), f = (x, y) => globalThis.Lawinen.auswahl(['AT-05-1', 'AT-07-1', 'AT-08-1'], { quellen: { salzburg: { am: J, berichte: [b('AT-05-1', x)] }, tirol: { am: J, berichte: [b('AT-07-1', y)] } } }, J);
-  assert.deepEqual([f(2, 3).region, f(2, 3).umkreis, f(2, 3).stufen[0].s], ['AT-07-1', true, 3]); assert.deepEqual([f(3, 2).region, f(3, 2).umkreis, f(3, 2).stufen[0].s], ['AT-05-1', undefined, 3]);
+const ber = (r, stufen, x) => ({ von: J - 1, bis: J + 1e7, regionen: [r], stufen: stufen.map(([s, ab = null, unter = null, zeit = '']) => ({ s, ab, unter, zeit })), probleme: [], ...x });
+const ort = (eigen, nachbar, mehr = []) => globalThis.Lawinen.auswahl(['AT-05-1', 'AT-07-1', ...mehr.map((b) => b.regionen[0])], { quellen: { salzburg: { am: J, berichte: [ber('AT-05-1', eigen)] }, tirol: { am: J, berichte: [...(nachbar ? [ber('AT-07-1', nachbar)] : []), ...mehr] } } }, J);
+test('Nachbarregion im Umkreis: die eigene Stufe bleibt immer ganz stehen, eine höhere kommt mit Namen dazu', () => {
+  const text = (a) => globalThis.Lawinen.html(a, J).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  for (const [eigen, nachbar] of [[[[2]], [[3]]], [[[3]], [[4, 2400], [2, null, 2400]]], [[[3]], [[2, null, null, 'frueh'], [4, null, null, 'spaet']]], [[[3, 2400], [2, null, 2400]], [[3, 1800], [2, null, 1800]]], [[[2, 'wald'], [1, null, 'wald']], [[2]]]]) {
+    const a = ort(eigen, nachbar); assert.equal(a.region, 'AT-05-1'); assert.deepEqual(kurz(a).sort(), eigen.map(([s, ab, unter]) => [s, ab, unter].join()).sort()); assert.deepEqual(a.hoeher.map((h) => h.region), ['AT-07-1'], JSON.stringify(nachbar));
+  }
+  const t = text(ort([[3]], [[4, 2400], [2, null, 2400]])); assert.match(t, /^ ?3 Erheblich für die ganze Region .*Im Umkreis höher: AT-07-1.* 4 Groß über 2\.400 m 2 Mäßig unter 2\.400 m/);
+  for (const [eigen, nachbar] of [[[[3]], [[2]]], [[[3]], [[3]]], [[[3]], [[3, 2000], [1, null, 2000]]]]) assert.deepEqual(ort(eigen, nachbar).hoeher, []);
+  const m = ort([[1]], [[2]], [ber('AT-07-2', [[4]]), ber('AT-07-3', [[3]])]); assert.deepEqual(m.hoeher.map((h) => h.region), ['AT-07-2', 'AT-07-3', 'AT-07-1']); assert.match(text(m), /Im Umkreis höher: AT-07-2.*4 Groß.*Auch höher: AT-07-3, AT-07-1/);
+});
+test('Nachbarregion ohne gültigen Bericht wird genannt, nicht verschwiegen', () => {
+  const a = ort([[2]], null), h = globalThis.Lawinen.html(a, J); assert.equal(a.art, 'stufe'); assert.deepEqual(a.leer, ['AT-07-1']); assert.match(h, /AT-07-1.*keinen gültigen Bericht/); assert.deepEqual(ort([[2]], [[1]]).leer, []);
+});
+test('Alle fünf Stufen: Zahl und Wort stimmen', async () => {
+  for (const [wort, s, name] of [['low', 1, 'Gering'], ['moderate', 2, 'Mäßig'], ['considerable', 3, 'Erheblich'], ['high', 4, 'Groß'], ['very_high', 5, 'Sehr groß']]) {
+    const f = kopie(FIX.tirol); for (const b of f.bulletins) b.dangerRatings = [{ mainValue: wort }]; const a = w('hintertux', await D.auffrischen({}, J, netz({ tirol: [200, f] }))); assert.deepEqual(kurz(a), [s + ',,']); assert.match(globalThis.Lawinen.html(a, J), new RegExp('data-law="' + s + '">' + s + '</b><span><strong>' + name + '<'));
+  }
+});
+test('Abrufzeit steht dabei', () => { assert.match(globalThis.Lawinen.html(w('hintertux', stand), J), /abgerufen 10:00/); });
+test('Ohne Berichte (Sommer) nur alle 30 Minuten fragen; kurz nach dem Ablauf weiter alle 5', async () => {
+  const leer = { bulletins: [] }, n = netz({ tirol: [200, leer], slf: [200, leer], salzburg: [404] }), sommer = await D.auffrischen({}, J, n); assert.equal(D.faellig(sommer.tirol, J + 5 * 60e3), false); assert.equal(D.faellig(sommer.tirol, J + 30 * 60e3), true);
+  const S = T('2026-12-29T17:01'), k = await D.auffrischen(stand, S, n); assert.deepEqual(k.tirol.berichte, []); assert.equal(D.faellig(k.tirol, S + 5 * 60e3), true); const k2 = await D.auffrischen(k, S + 5 * 60e3, n); assert.equal(D.faellig(k2.tirol, S + 10 * 60e3), true);
+  assert.equal(D.faellig((await D.auffrischen(k2, S + 4 * 3600e3, n)).tirol, S + 4 * 3600e3 + 5 * 60e3), false);
 });
 test('Ausfall: Berichte bleiben, der Abrufzeitpunkt bleibt alt; Umleitung zählt als Fehler', async () => {
   const S = J + 31 * 60e3; for (const f of [new Error('Netz'), [500], [301]]) { const s = await D.auffrischen(stand, S, netz({ tirol: f })); assert.equal(s.tirol.am, J); assert.deepEqual(s.tirol.berichte, stand.tirol.berichte); assert.equal(s.slf.am, S); }

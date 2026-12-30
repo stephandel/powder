@@ -99,6 +99,7 @@ export class Schneemelder extends DurableObject {
     }
     if (this.test && pfad === 'api/test/uhr') { this.testUhr = e.jetzt; this.werte.clear(); await this.ctx.storage.put('testUhr', e.jetzt); return json(200, {}); }
     if (this.test && pfad === 'api/test/lawinen') { await this.lawinenHolen(); return json(200, {}); }
+    if (this.test && pfad === 'api/test/wecker') { await this.alarm(); return json(200, {}); }
     if (this.test && pfad === 'api/test/lauf') { let raus; try { raus = await this.pruefen(); } catch (f) { raus = f.message; } return json(200, { raus, wahlen: Object.fromEntries(await this.ctx.storage.list({ prefix: WAHL })) }); }
     return json(404, { fehler: 'Unbekannt.' });
   }

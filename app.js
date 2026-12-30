@@ -346,7 +346,7 @@
     try { sessionStorage.setItem(MERK, JSON.stringify({ zeit: m.zeit })); } catch (e) { }
     if (Date.now() - m.zeit < 60e3) { wahl.art = w.art; wahl.tage = w.tage; wahl.tag = w.tag; }
   }
-  ['pointerdown', 'keydown', 'wheel'].forEach(function (x) { window.addEventListener(x, function () { beruehrt = true; }, { capture: true, passive: true }); });
+  ['pointerdown', 'touchstart', 'click', 'keydown', 'wheel'].forEach(function (x) { window.addEventListener(x, function () { beruehrt = true; }, { capture: true, passive: true }); });
   if (sw) sw.addEventListener('controllerchange', function () {
     if (!hatteFassung) { hatteFassung = true; return; }   // allererster Besuch: nichts Altes da
     neueFassung = true;

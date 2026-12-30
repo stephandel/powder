@@ -43,5 +43,6 @@ test('Alle vier Quellen werden gelesen', async () => {
 test('Ausfall einer Quelle: ihr letzter frischer Wert gilt weiter, alte nicht', async () => {
   const alt = (o) => ({ a: { name: 'Vorher', cm: 70, bis: J + 60, quelle: 'tirol', ...o } }), r = (a, aus = ['ogd']) => S.rechnen(G, hol(aus), J, a).then((x) => x.gebiete.a.name);
   assert.equal(await r(alt()), 'Vorher'); assert.equal(await r(alt({ bis: J })), 'Bergstation'); assert.equal(await r(alt({ quelle: 'slf' })), 'Bergstation'); assert.equal(await r(alt(), []), 'Bergstation');
+  const haengt = await Promise.race([S.rechnen(G, (u) => u.includes('ogd') ? new Promise(() => { }) : hol(['ogd'])(u), J, alt(), 60), new Promise((f) => setTimeout(f, 1500, null))]); assert.ok(haengt, 'eine hängende Quelle hält alles auf'); assert.equal(haengt.gebiete.a.name, 'Vorher'); assert.ok(haengt.weg.includes('tirol'));
   const leer = await S.rechnen(G, hol(['']), J); assert.deepEqual(leer.gebiete, {}); assert.equal(leer.weg.length, 4);
 });
