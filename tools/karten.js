@@ -13,14 +13,15 @@ const N = G.b * G.h, FELDER = ['SNOW_GSP', 'SNOW_CON', 'TOT_PREC', 'T_2M'];
 const iso = (t) => new Date(t * 1000).toISOString().slice(0, 13), schritt = (h) => 'PT' + String(h).padStart(3, '0') + 'H00M.grib2';
 
 // ---------- Netz ----------
+// Eine Datei dauert sonst 0,5 bis 3 Sekunden. Hängt eine Verbindung, hilft ein neuer Versuch mehr als langes Warten
 async function holen(url, versuche = 4) {
   for (let i = 1; ; i++) {
     try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(60000), headers: { 'user-agent': 'powder-karten' } });
+      const r = await fetch(url, { signal: AbortSignal.timeout(Math.min(60, 20 * i) * 1000), headers: { 'user-agent': 'powder-karten' } });
       if (r.status === 404) return null;
       if (!r.ok) throw new Error('Antwort ' + r.status);
       return Buffer.from(await r.arrayBuffer());
-    } catch (e) { if (i >= versuche) throw new Error(url + ': ' + e.message); await new Promise((f) => setTimeout(f, 1500 * i)); }
+    } catch (e) { if (i >= versuche) throw new Error(url + ': ' + e.message); console.log('Versuch ' + i + ' ' + url.slice(-90) + ': ' + e.message); await new Promise((f) => setTimeout(f, 1500 * i)); }
   }
 }
 async function reihum(liste, n, tun) { const l = liste.slice(); await Promise.all(Array.from({ length: n }, async () => { while (l.length) await tun(l.shift()); })); }
@@ -148,12 +149,15 @@ async function rechnen(ziel, ix, jetzt) {
   karten.forEach((k, i) => { fs.writeFileSync(path.join(ziel, k.datei), bilder[i]); let m = 0; for (const v of fertig[i].cm) if (v > m) m = v; console.log(k.datei, iso(k.von), '→', iso(k.bis), 'höchstens', Math.round(m), 'cm'); });
   return { stand: Schnee.volleStunde(jetzt), lauf: jetzt.toString(36), laeufe: { d2, eu, welt }, grenzen: G, stuecke: ix.stuecke, karten };   // lauf: neue Adresse je Rechnung, sonst bleiben alte Bilder im Zwischenspeicher
 }
-async function los(ziel, adresse) {
+// Am 30.12.2026 hing der DWD, ein Lauf brauchte 11 von 15 erlaubten Minuten. Nach der Frist bleiben die alten Karten, damit die App trotzdem veröffentlicht wird.
+const FRIST = 6 * 60e3;
+function mitFrist(arbeit, ms) { let t; arbeit.catch(() => { }); return Promise.race([arbeit, new Promise((_, f) => { t = setTimeout(() => f(new Error('nicht fertig in ' + ms / 1000 + ' s')), ms); })]).finally(() => clearTimeout(t)); }
+async function los(ziel, adresse, frist = FRIST) {
   ziel = path.join(ziel, 'karten'); fs.mkdirSync(path.join(ziel, 'stuecke'), { recursive: true });
   let ix = adresse ? await uebernehmen(ziel, adresse) : { stuecke: [], karten: [] }; const jetzt = Math.floor(Date.now() / 1000);
-  try { await sammeln(ziel, ix, jetzt); ix = await rechnen(ziel, ix, jetzt); }
+  try { ix = await mitFrist((async () => { await sammeln(ziel, ix, jetzt); return rechnen(ziel, ix, jetzt); })(), frist); }
   catch (e) { if (!ix.karten.length) throw e; console.log('::warning::Karten nicht erneuert, die alten bleiben, Gesammeltes ist dabei: ' + e.message); }
   fs.writeFileSync(path.join(ziel, 'index.json'), JSON.stringify(ix));
 }
-module.exports = { ersterErfolg, hoehen, verfeinern, los, G, N, plan, dazu, anteil, vollstaendig, packen, auspacken, stueckPacken, stueckLesen, png, netz, flaeche };
-if (require.main === module) los(process.argv[2], process.argv[3]).catch((e) => { console.error(e.message); process.exit(1); });
+module.exports = { holen, ersterErfolg, hoehen, verfeinern, los, G, N, plan, dazu, anteil, vollstaendig, packen, auspacken, stueckPacken, stueckLesen, png, netz, flaeche };
+if (require.main === module) los(process.argv[2], process.argv[3]).then(() => process.exit(0)).catch((e) => { console.error(e.message); process.exit(1); });

@@ -36,6 +36,18 @@ test('Kartenverzeichnis fehlt: nur eine App vor Build 5 gilt als erster Lauf, so
     const e = await K.los(fs.mkdtempSync(path.join(os.tmpdir(), 'powder-')), 'http://app/').catch((x) => x); return { e, dwd: rufe.some((u) => u.includes('dwd.de')) }; };
   try { const alt = await probe(4), neu = await probe(5); assert.equal(alt.dwd, true); assert.equal(neu.dwd, false); assert.match(neu.e.message, /Schutz des Gesammelten/); } finally { global.fetch = echt; }
 });
+test('Hängt der Wetterdienst, bleiben nach der Frist die alten Karten und die Veröffentlichung geht weiter', async () => {
+  const echt = global.fetch, os = require('node:os'), ziel = fs.mkdtempSync(path.join(os.tmpdir(), 'powder-')), alt = { stand: 1, lauf: 'x', stuecke: [], karten: [{ art: 'kommt', n: 1, von: 0, bis: 1, datei: 'kommt-1.png' }] };
+  global.fetch = async (u) => u.includes('dwd.de') ? new Promise(() => { }) : new Response(u.includes('index.json') ? JSON.stringify(alt) : 'bild');
+  try { const e = await Promise.race([K.los(ziel, 'http://app/', 80).then(() => 'fertig'), new Promise((f) => setTimeout(f, 2000, 'hängt'))]); assert.equal(e, 'fertig'); } finally { global.fetch = echt; }
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(ziel, 'karten/index.json'))), alt); assert.equal(fs.readFileSync(path.join(ziel, 'karten/kommt-1.png'), 'utf8'), 'bild');
+});
+test('Hängende Verbindung: nach 20 Sekunden neuer Versuch, und das steht im Protokoll', async () => {
+  const echt = global.fetch, log = console.log, zeilen = [], frist = AbortSignal.timeout, fristen = []; let n = 0;
+  global.fetch = async () => { if (++n < 3) throw new Error('hängt'); return new Response('da'); }; console.log = (z) => zeilen.push(z); AbortSignal.timeout = (ms) => { fristen.push(ms); return frist.call(AbortSignal, ms); };
+  try { assert.equal(String(await K.holen('https://opendata.dwd.de/x/datei.grib2')), 'da'); } finally { global.fetch = echt; console.log = log; AbortSignal.timeout = frist; }
+  assert.deepEqual(fristen, [20000, 40000, 60000]); assert.equal(zeilen.length, 2); assert.match(zeilen[0], /Versuch 1.*datei\.grib2.*hängt/);
+});
 test('Umrechnung auf echte Geländehöhe: Menge bleibt, oben mehr Schnee, unten Regen', () => {
   const f = (h) => K.verfeinern(5, 5, 1.25, 1500, h), wasser = (r, t) => r.cm / S.neuschnee(0.7, t) + r.l;
   const gleich = f(1500), oben = f(2500), unten = f(500);
