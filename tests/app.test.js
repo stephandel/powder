@@ -115,20 +115,38 @@ async function einTest(name, f, opt, init) {
     const neu = async () => { await p.tap('#blatt-gebiet [data-zu]'); await warte(p, () => document.getElementById('blatt-gebiet').hidden); await p.tap('[data-id=hintertux]'); await p.waitForTimeout(150); return p.textContent('#lawinen'); };
     st.law = lange(); assert.match(await lawine(p, 'hintertux'), /^3Erheblich/); await p.clock.runFor(1900e3); st.law = null; await p.clock.setSystemTime(F.jetzt + 900e3); assert.match(await neu(), /nicht erreichbar/); st.law = lange(); await p.clock.setSystemTime(F.jetzt + 200e3); await neu(); assert.match(await neu(), /^3Erheblich/);
   });
-  const felder = (p) => p.$$eval('.rang li button', (l) => Object.fromEntries(l.map((x) => [x.dataset.id, x.querySelector('.rang-law')?.textContent || '']))), uebersicht = async (p) => { await fertig(p); await p.tap('#tab-liste'); await warte(p, () => document.querySelector('.rang-law b')); };
-  await test('Lawinen in der Übersicht: Stufe nur wo bekannt, auch zum Vorlesen; Erklärung und Quellen darunter; Tipp öffnet das Gebiet', async (p, st) => {
-    await uebersicht(p); const f = await felder(p); assert.equal(f.hintertux, 'Lawinen 3'); assert.equal(f.laax, 'Lawinen 4'); for (const id of ['kitzsteinhorn', 'lech', 'garmisch', 'feldberg']) assert.equal(f[id], '', id);
-    assert.match(await p.getAttribute('[data-id=hintertux]', 'aria-label'), /Tal \d+ cm, Lawinengefahr 3, erheblich$/); assert.doesNotMatch(await p.getAttribute('[data-id=lech]', 'aria-label'), /Lawinen/);
-    assert.match(await p.textContent('#law-hinweis'), /abseits der Pisten.*nicht, dass keine Gefahr besteht.*Land Tirol.*Salzburg.*SLF/); assert.equal(st.lawAbrufe, 1); await p.tap('[data-id=hintertux]'); assert.match(await p.textContent('#lawinen'), /^3Erheblich/); assert.equal(st.lawAbrufe, 1);
+  const felder = (p) => p.$$eval('.rang li button', (l) => Object.fromEntries(l.map((x) => [x.dataset.id, x.querySelector('.rang-law')?.textContent || '']))), uebersicht = async (p) => { await fertig(p); await p.tap('#tab-liste'); await warte(p, () => document.querySelector('.rang-law [data-law]')); };
+  // Alle Warnregionen der Startgebiete mit einer Stufe; nur Regionen aus „anders“ weichen ab
+  const ueberall = async (p, st, s, anders = {}) => { const alle = [...new Set([].concat(...await p.evaluate(() => GEBIETE_START.map((g) => WARNREGIONEN[g.id] || []))))]; for (const q of Object.values(st.law.quellen)) { const v = q.berichte[0]; q.am = st.law.jetzt - 60e3; q.berichte = alle.map((r) => ({ ...v, regionen: [r], stufen: [{ s: anders[r] || s, ab: null, unter: null, zeit: '' }] })); } };
+  const vor = (p, id) => p.getAttribute('.rang [data-id=' + id + ']', 'aria-label');
+  await test('Lawinen in der Übersicht: Stufe mit Farbe; ohne Angabe steht „–“; Erklärung, Gültigkeit und Quellen darunter; Tipp öffnet das Gebiet', async (p, st) => {
+    await uebersicht(p); const f = await felder(p); assert.equal(f.hintertux, 'Lawinen 3'); assert.equal(f.laax, 'Lawinen 4'); for (const id of ['kitzsteinhorn', 'lech', 'garmisch', 'feldberg']) assert.equal(f[id], 'Lawinen –', id);
+    const farbe = (id) => p.$eval('.rang [data-id=' + id + '] .rang-law b', (e) => getComputedStyle(e).backgroundColor); assert.equal(await farbe('hintertux'), 'rgb(255, 153, 0)'); assert.equal(await farbe('laax'), 'rgb(255, 0, 0)'); assert.doesNotMatch(await farbe('lech'), /rgb\(204, 255, 102\)/);
+    assert.match(await vor(p, 'hintertux'), /Tal \d+ cm, Lawinengefahr jetzt 3, erheblich$/); assert.match(await vor(p, 'lech'), /Lawinengefahr: keine Angabe$/);
+    assert.match(await p.textContent('#law-hinweis'), /abseits der Pisten.*nicht für den gewählten Zeitraum.*gilt bis heute \d\d:\d\d, abgerufen \d\d:\d\d.*1 gering, 2 mäßig, 3 erheblich, 4 groß, 5 sehr groß.*nicht, dass keine Gefahr besteht.*Ersetzt nicht.*Land Tirol.*Salzburg.*SLF.*CC BY 4\.0/); assert.match(await p.textContent('#law-aus'), /zum Teil nicht erreichbar/); assert.equal(st.lawAbrufe, 1); await p.tap('.rang [data-id=hintertux]'); assert.match(await p.textContent('#lawinen'), /^3Erheblich/); assert.equal(st.lawAbrufe, 1);
   });
-  await test('Lawinen in der Übersicht: Satz nennt Stufe 3 und höher am Ort mit dem meisten Schnee', async (p, st) => {
-    const alle = [...new Set([].concat(...await p.evaluate(() => GEBIETE_START.map((g) => WARNREGIONEN[g.id] || []))))]; for (const q of Object.values(st.law.quellen)) { q.am = st.law.jetzt; q.berichte = [{ ...q.berichte[0], regionen: alle, stufen: [{ s: 3, ab: null, unter: null, zeit: '' }] }]; }
-    await uebersicht(p); const top = await p.$eval('.rang li button', (b) => b.querySelector('.rang-law').textContent); const s = await p.textContent('#satz'); assert.equal(/^Am meisten: ([^,]+),.*Lawinengefahr \1: Stufe 3, erheblich\.$/.test(s), !!top, s + ' | ' + top); await p.tap('#tab-karte'); assert.doesNotMatch(await p.textContent('#satz'), /Lawinen/);
+  await test('Lawinen in der Übersicht: höherer Nachbar steht getrennt, unbekannter als +, beides auch zum Vorlesen', async (p, st) => {
+    await ueberall(p, st, 2, { 'AT-07-15': 3, 'AT-05-06': 3 }); await uebersicht(p); const f = await felder(p); assert.equal(await p.isVisible('#law-aus'), false); assert.equal(f.hintertux, 'Lawinen 2 nahe 3'); assert.equal(f.stanton, 'Lawinen 2+');
+    assert.match(await vor(p, 'hintertux'), /Lawinengefahr jetzt 2, mäßig, nahebei 3, erheblich$/); assert.match(await vor(p, 'stanton'), /2, mäßig, daneben eine Region ohne bekannte Stufe$/); assert.match(await p.textContent('#satz'), /Lawinengefahr Kitzsteinhorn jetzt: Stufe 2 \(mäßig\), nahebei 3 \(erheblich\)\.$/);
   });
-  await test('Lawinen in der Übersicht: abgelaufen verschwindet binnen einer Minute, Dienst weg zeigt nichts', async (p, st) => {
-    for (const q of Object.values(st.law.quellen)) for (const x of q.berichte) x.bis = st.law.jetzt + 200e3; await uebersicht(p); st.law = null; await p.clock.runFor(270e3); assert.deepEqual(Object.values(await felder(p)).filter(Boolean), []);
+  await test('Lawinen in der Übersicht: Satz ab Stufe 3 mit „jetzt“, nie bei einem späteren Tag; Stufe 4 anderswo wird genannt', async (p, st) => {
+    await ueberall(p, st, 3); await uebersicht(p); const satz = () => p.textContent('#satz'); assert.match(await satz(), /^Am meisten: ([^,]+),.* Lawinengefahr \1 jetzt: Stufe 3 \(erheblich\)(, daneben eine Region ohne bekannte Stufe)?\.$/);
+    await p.locator('#tag button').nth(3).tap(); assert.match(await satz(), /^Donnerstag, .*am meisten /); assert.doesNotMatch(await satz(), /Lawinen/); await p.locator('#tag button').first().tap(); await p.tap('#tab-karte'); assert.doesNotMatch(await satz(), /Lawinen/);
   });
-  for (const [b, gross] of [[320, ''], [320, '200%'], [402, '']]) await test('Lawinen in der Übersicht: Name bleibt lesbar, kein Überlauf, ' + b + ' px ' + gross, async (p) => {
+  await test('Lawinen in der Übersicht: Stufe 4 an einem anderen Ort steht im Satz, Stufe 2 nicht', async (p, st) => {
+    await ueberall(p, st, 2, { 'CH-5124': 4 }); await uebersicht(p); const s = await p.textContent('#satz'); assert.match(s, /Lawinengefahr jetzt ab Stufe 4: [^.]*Laax[^.]*\.$/); assert.doesNotMatch(s, /Hintertux jetzt/);
+  });
+  await test('Lawinen in der Übersicht: abgelaufen verschwindet binnen einer Minute', async (p, st) => {
+    for (const q of Object.values(st.law.quellen)) for (const x of q.berichte) x.bis = st.law.jetzt + 200e3; await uebersicht(p); await p.clock.runFor(270e3); assert.deepEqual(Object.values(await felder(p)).filter((x) => /\d/.test(x)), []);
+  });
+  await test('Lawinen in der Übersicht: Dienst von Anfang an weg wird gesagt, der Schnee bleibt', async (p, st) => {
+    st.law = null; await fertig(p); await p.tap('#tab-liste'); await warte(p, () => !document.getElementById('law-aus').hidden); assert.match(await p.textContent('#law-aus'), /nicht erreichbar.*nicht, dass keine Gefahr besteht/); assert.deepEqual([...new Set(Object.values(await felder(p)))], ['Lawinen –']); assert.equal((await p.$$('.rang li')).length, 20);
+  });
+  await test('Lawinen in der Übersicht: eine Stunde nichts Neues, keine Stufe mehr', async (p, st) => {
+    st.law = lange(); await uebersicht(p); st.law = null; await p.clock.runFor(3000e3); assert.equal((await felder(p)).hintertux, 'Lawinen 3'); await p.clock.runFor(700e3); assert.equal((await felder(p)).hintertux, 'Lawinen –'); assert.equal(await p.isVisible('#law-aus'), true);
+  });
+  for (const [b, gross] of [[320, ''], [320, '200%'], [402, '']]) await test('Lawinen in der Übersicht: Name bleibt lesbar, kein Überlauf, ' + b + ' px ' + gross, async (p, st) => {
+    await ueberall(p, st, 2, { 'AT-07-15': 3 });
     await p.setViewportSize({ width: b, height: 700 }); if (gross) await p.addStyleTag({ content: 'html{font-size:' + gross + '!important}' }); await uebersicht(p);
     assert.deepEqual(await p.$$eval('.rang *, #law-hinweis *', (l) => l.filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className)), []); const breit = await p.$$eval('.rang-name', (l) => Math.min(...l.map((e) => e.getBoundingClientRect().width))); assert.ok(breit >= 110, 'Name nur ' + breit + ' px breit');
   });

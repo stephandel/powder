@@ -49,10 +49,12 @@
     function stufe(l, h, z, wald) { return l.reduce(function (m, s) { var ab = s.ab === 'wald' ? wald : s.ab || 0, unter = s.unter === 'wald' ? wald : s.unter || 1e5; return (!s.zeit || s.zeit === z) && h >= ab && h < unter ? Math.max(m, s.s) : m; }, 0); }
     return [1500, 1800, 2200].some(function (wald) { return ['frueh', 'spaet'].some(function (z) { for (var h = 0; h <= 5000; h += 50) if (stufe(n, h, z, wald) > stufe(b, h, z, wald)) return true; return false; }); });
   }
-  // Für die Übersicht: höchste Stufe aus Ort, Umkreis und Tageszeit; plus = für einen Nachbarn kennen wir keine. null = keine Stufe zu zeigen
+  // Für die Übersicht: stufe = höchste am Ort (alle Höhen und Tageszeiten), nah = höhere im Umkreis; der Nachbar ersetzt die eigene nie.
+  // plus = für einen Nachbarn kennen wir keine; 0 = keine Angabe
   function kurzfassung(a) {
-    if (a.art !== 'stufe') return null; var s = Math.max.apply(null, a.stufen.map(function (x) { return x.s; }).concat(a.hoeher.map(function (h) { return h.stufe; })));
-    return { stufe: s, wort: WORT[s], plus: !!(a.offen.length || a.leer.length) };
+    if (a.art !== 'stufe') return { art: a.art, stufe: 0, nah: 0, plus: false };
+    var s = Math.max.apply(null, a.stufen.map(function (x) { return x.s; })), n = a.hoeher.length ? a.hoeher[0].stufe : 0;
+    return { art: a.art, stufe: s, nah: n > s ? n : 0, plus: !!(a.offen.length || a.leer.length), bis: a.bis, am: a.am };
   }
   function meter(v, wo) { return v === 'wald' ? wo + ' der Waldgrenze' : wo + ' ' + PW.zahl(v) + ' m'; }
   function hoehe(s) { return s.ab && s.unter ? meter(s.ab, 'über') + ', ' + meter(s.unter, 'unter') : s.ab ? meter(s.ab, 'über') : s.unter ? meter(s.unter, 'unter') : 'für die ganze Region'; }
@@ -84,9 +86,10 @@
   function frische() {
     var n = Date.now(), frisch; spaetestens = Math.max(spaetestens, n); frisch = daten === null || (n >= spaetestens - 1000 && n - geholt < HALTBAR) ? daten : {}; return frisch;
   }
-  function kurz(id) { try { return kurzfassung(auswahl(w.WARNREGIONEN[id], frische(), jetzt())); } catch (e) { return null; } }
+  function gueltig(bis, am) { var s = bis / 1000; return 'gilt bis ' + (PW.datum(s) === PW.datum(jetzt() / 1000) ? 'heute' : PW.wtag(s)) + ' ' + PW.uhr(s) + ', abgerufen ' + PW.uhr(am / 1000); }
+  function kurz(id) { try { return kurzfassung(auswahl(w.WARNREGIONEN[id], frische(), jetzt())); } catch (e) { return kurzfassung({ art: 'unklar' }); } }
   function zeigen(id) {
     try { return html(auswahl(w.WARNREGIONEN[id], frische(), jetzt()), jetzt()); } catch (e) { return '<p class="law-text">' + NICHT.unklar + ' Bitte im amtlichen Bericht nachsehen.</p>' + link('https://www.avalanches.org/', 'Zu den Lawinenwarndiensten'); }
   }
-  w.Lawinen = { laden: laden, zeigen: zeigen, auswahl: auswahl, html: html, kurz: kurz, kurzfassung: kurzfassung };
+  w.Lawinen = { laden: laden, zeigen: zeigen, auswahl: auswahl, html: html, kurz: kurz, kurzfassung: kurzfassung, gueltig: gueltig, wort: function (s) { return WORT[s].toLowerCase(); } };
 })(typeof window !== 'undefined' ? window : globalThis);

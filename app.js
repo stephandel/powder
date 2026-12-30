@@ -178,16 +178,24 @@
     if (reiter === 'liste') { lawinenFelder(); satzZeigen(); }
   }
   function lawinenFelder() {
-    [].forEach.call($('rang').querySelectorAll('button'), function (b) {
-      var k = Lawinen.kurz(b.dataset.id), el = b.querySelector('.rang-law'), h = k ? '<span class="rang-law-wort">Lawinen </span><b data-law="' + k.stufe + '">' + k.stufe + (k.plus ? '+' : '') + '</b>' : '';
+    var alle = [].map.call($('rang').querySelectorAll('button'), function (b) {
+      var k = Lawinen.kurz(b.dataset.id), el = b.querySelector('.rang-law'), w = Lawinen.wort;
+      var h = k.art === 'laedt' ? '' : 'Lawinen ' + (k.stufe ? '<b data-law="' + k.stufe + '">' + k.stufe + (k.plus ? '+' : '') + '</b>' + (k.nah ? ' nahe <b data-law="' + k.nah + '">' + k.nah + '</b>' : '') : '<b>–</b>');
       if (el.dataset.stand !== h) { el.innerHTML = h; el.dataset.stand = h; }
-      b.setAttribute('aria-label', b.dataset.text + (k ? ', Lawinengefahr ' + k.stufe + ', ' + k.wort.toLowerCase() + (k.plus ? ', daneben eine Region ohne bekannte Stufe' : '') : ''));
+      b.setAttribute('aria-label', b.dataset.text + (k.art === 'laedt' ? '' : !k.stufe ? ', Lawinengefahr: keine Angabe' : ', Lawinengefahr jetzt ' + k.stufe + ', ' + w(k.stufe) + (k.nah ? ', nahebei ' + k.nah + ', ' + w(k.nah) : '') + (k.plus ? ', daneben eine Region ohne bekannte Stufe' : '')));
+      return k;
     });
+    var da = alle.filter(function (k) { return k.stufe; }), weg = alle.some(function (k) { return k.art === 'fehlt'; }), min = function (x) { return Math.min.apply(null, da.map(function (k) { return k[x]; })); };
+    $('law-gilt').textContent = da.length ? ' (' + Lawinen.gueltig(min('bis'), min('am')) + ')' : ''; $('law-aus').hidden = !weg;
+    if (weg) $('law-aus').textContent = 'Lawinenstufen sind gerade ' + (da.length ? 'zum Teil ' : '') + 'nicht erreichbar. Das heißt nicht, dass keine Gefahr besteht.';
   }
-  function satzZeigen(rang, d) {   // ab Stufe 3 gehört die Lawinengefahr zum Ort mit dem meisten Schnee dazu
-    d = d || gueltig(); rang = rang || rangJetzt(d); var s = satz(rang, d), k = reiter === 'liste' && rang.length && rang[0].berg >= 0.5 ? Lawinen.kurz(rang[0].g.id) : null;
-    if (k && k.stufe >= 3) s += ' Lawinengefahr ' + rang[0].g.kurz + ': Stufe ' + k.stufe + ', ' + k.wort.toLowerCase() + '.'; if ($('satz').textContent !== s) $('satz').textContent = s;
+  function lawinenSatz(rang) {   // gilt jetzt, darum nie neben einem einzelnen späteren Tag
+    if (reiter !== 'liste' || einzeltag()) return ''; var s = '', w = Lawinen.wort, k = rang.length && rang[0].berg >= 0.5 ? Lawinen.kurz(rang[0].g.id) : null;
+    if (k && Math.max(k.stufe, k.nah) >= 3) s = ' Lawinengefahr ' + rang[0].g.kurz + ' jetzt: Stufe ' + k.stufe + ' (' + w(k.stufe) + ')' + (k.nah ? ', nahebei ' + k.nah + ' (' + w(k.nah) + ')' : '') + (k.plus ? ', daneben eine Region ohne bekannte Stufe' : '') + '.';
+    var hoch = rang.filter(function (r, i) { return !(i === 0 && s) && Lawinen.kurz(r.g.id).stufe >= 4; }).map(function (r) { return r.g.kurz; });
+    return s + (hoch.length ? ' Lawinengefahr jetzt ab Stufe 4: ' + hoch.slice(0, 3).join(', ') + (hoch.length > 3 ? ' und ' + (hoch.length - 3) + ' weitere' : '') + '.' : '');
   }
+  function satzZeigen(rang, d) { d = d || gueltig(); rang = rang || rangJetzt(d); var s = satz(rang, d) + lawinenSatz(rang); if ($('satz').textContent !== s) $('satz').textContent = s; }
   function liegtZeigen() { var el = $('liegt'); if (el) el.innerHTML = liegt(offenesGebiet); }
 
   // ---------- Gebiet ----------
