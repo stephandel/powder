@@ -130,7 +130,7 @@ async function uebernehmen(ziel, adresse) {   // Stand der laufenden App holen; 
 async function sammeln(ziel, ix, jetzt) {
   const da = new Set(ix.stuecke.filter((s) => s >= jetzt - 15 * TAG));
   await reihum((await laeufe('icon-d2')).filter((l) => !da.has(l)), 2, async (l) => {
-    try { if (await fertigBis('icon-d2', l, 3)) await abschnitte('icon-d2', l, [0, 3], (s) => { fs.writeFileSync(path.join(ziel, 'stuecke', iso(l) + '.gz'), stueckPacken(s)); da.add(l); }); }
+    try { if (await fertigBis('icon-d2', l, 3)) await abschnitte('icon-d2', l, [0, 3], (s) => { fs.writeFileSync(path.join(ziel, 'stuecke', iso(l) + '.gz'), stueckPacken(s)); da.add(l); ix.stuecke = [...da].sort((a, b) => a - b); }); }   // sofort ins Verzeichnis: läuft die Frist ab, ist das Stück trotzdem genannt
     catch (e) { console.log('::warning::Stück ' + iso(l) + ' fehlt noch: ' + e.message); }
   });
   ix.stuecke = [...da].sort((a, b) => a - b);

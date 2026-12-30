@@ -5,3 +5,4 @@
 3. Mitteilung bei viel Neuschnee: erledigt am 29.12.2026 (Menge und Uhrzeit einstellbar).
 4. Weitere Prüfwochen für die Schneedichte (`python3 tools/eichung.py`).
 5. Geöffnete Lifte, Webcams, Lawinenlage: nur mit geklärten Rechten.
+6. Lawinenkarte, aus der Fable-Prüfung vom 30.12.2026 (klein, nicht behoben): Regionen sind nur per Tipp erreichbar, nicht per Tastatur oder VoiceOver (eigene Gebiete tragen die Stufe an der Marke). Bei sehr wenig Kartenhöhe (Querformat, 150–200 % Schrift) verdeckt die Legende „Alle zeigen“. Ein Schritt, der das Hochladen abbricht, wenn `sw.js` geändert ist, die Build-Nummer aber nicht.

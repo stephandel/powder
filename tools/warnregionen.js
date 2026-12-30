@@ -18,8 +18,8 @@ function regionenVon(g, regionen) {
   return { am: bei(g.lat, g.lon)[0] || null, alle: [...aus] };
 }
 // ---------- Grenzen für die Karte ----------
-const LAENDER = /^(AT-07|AT-05|AT-08|CH-|DE-BY)/, FEIN = 1000, TOLERANZ = 0.0025;   // Grad, gut 200 m: für die Übersicht, nicht fürs Gelände
-// Nachbarn teilen sich dieselben Punkte. Vereinfacht wird darum je Grenzstück zwischen zwei Knoten, in beiden Regionen gleich: so entstehen weder Lücken noch Überlappungen
+const LAENDER = /^(AT-07|AT-05|AT-08|CH-|DE-BY)/, FEIN = 1000, TOLERANZ = 0.0015;   // Grad, gut 100 m: für die Übersicht, nicht fürs Gelände. Bei 0.0025 lagen 4 von 570 Gebieten in der Nachbarfläche
+// Nachbarn teilen sich dieselben Punkte. Vereinfacht wird darum je Grenzstück zwischen zwei Knoten, in beiden Regionen gleich: so entstehen innerhalb eines Warndienstes weder Lücken noch Überlappungen (zwischen den Diensten passen schon die Originallinien nicht genau)
 function vereinfachen(features, tol = TOLERANZ) {
   const nach = new Map(), fertig = new Map(), k = (p) => p.join(), teile = (g) => (g.type === 'Polygon' ? [g.coordinates] : g.coordinates);
   for (const f of features) for (const r of teile(f.geometry).flat()) for (let i = 0; i < r.length - 1; i++) for (const [a, b] of [[r[i], r[i + 1]], [r[i + 1], r[i]]]) { if (!nach.has(k(a))) nach.set(k(a), new Set()); nach.get(k(a)).add(k(b)); }

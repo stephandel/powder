@@ -19,8 +19,8 @@
     };
     k.on('moveend zoomend', grund); k.whenReady(grund);
   }
-  var quelle = '';
-  function quelleZeigen() { karte.attributionControl.removeAttribution(quelle); quelle = 'Fläche: DWD, Stand ' + PW.uhr(ix.stand); karte.attributionControl.addAttribution(quelle); }
+  var quelle = '', zu = false;   // zu: Lawinenkarte an, dann steht der Stand der Schneefläche nicht bei den Quellen
+  function quelleZeigen() { if (quelle) karte.attributionControl.removeAttribution(quelle); quelle = ''; if (zu || !ix || !ix.stand) return; quelle = 'Fläche: DWD, Stand ' + PW.uhr(ix.stand); karte.attributionControl.addAttribution(quelle); }
   function verzeichnis() {   // höchstens alle 10 Minuten nachsehen
     if (ixHolt && Date.now() - ixZeit < 600e3) return ixHolt; ixZeit = Date.now();
     return ixHolt = fetch(ORDNER + 'index.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { if (j && Array.isArray(j.karten) && j.grenzen) { ix = j; quelleZeigen(); } return ix; }).catch(function () { ixZeit = Date.now() - 540e3; return ix; });
@@ -62,7 +62,7 @@
   function weg(text) { aktiv = null; if (leinwand) leinwand.style.visibility = 'hidden'; $('karte-hinweis').textContent = text; $('karte-hinweis').hidden = !text; }
   // Zeigt die Fläche zur Auswahl. Der Schieberegler ändert schnell: erst nach kurzer Ruhe laden, und nur die letzte Wahl zählt
   function zeigen(wahl, jetzt) {
-    if (!karte) return; var w2 = { art: wahl.art, tage: wahl.tage, tag: wahl.tag }, was = JSON.stringify(w2); if (was !== soll) { karte.closePopup(); weg(''); } soll = was;
+    if (!karte) return; if (zu) { zu = false; quelleZeigen(); } var w2 = { art: wahl.art, tage: wahl.tage, tag: wahl.tag }, was = JSON.stringify(w2); if (was !== soll) { karte.closePopup(); weg(''); } soll = was;
     clearTimeout(uhr); uhr = setTimeout(function () {
       verzeichnis().then(function () {
         if (soll !== was) return; var k = Schnee.flaecheFuer(ix, w2, jetzt); if (!k) { weg(hinweis(w2, jetzt)); return; }
@@ -70,7 +70,7 @@
       });
     }, 120);
   }
-  function aus() { clearTimeout(uhr); soll = ''; if (karte) karte.closePopup(); weg(''); }   // Lawinenkarte an: Schneefläche weg, laufendes Laden zählt nicht mehr
+  function aus() { clearTimeout(uhr); soll = ''; if (karte) { karte.closePopup(); zu = true; quelleZeigen(); } weg(''); }   // Lawinenkarte an: Schneefläche weg, laufendes Laden zählt nicht mehr
   function tipp(o) {
     if (!aktiv) return; var g = aktiv.g; if (o.lat < g.s || o.lat > g.n || o.lng < g.w || o.lng > g.e) return;
     var x = (o.lng - g.w) / (g.e - g.w) * g.b - .5, y = (my(g.n) - my(o.lat)) / (my(g.n) - my(g.s)) * g.h - .5, l = bei(aktiv.l, g, x, y);

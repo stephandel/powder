@@ -147,12 +147,13 @@
     karte.fitBounds(L.latLngBounds(liste.map(function (g) { return [g.lat, g.lon]; })), { paddingTopLeft: [30, 40], paddingBottomRight: [30, $('karte').clientHeight - $(lawAn() ? 'legende-law' : 'legende').offsetTop + 26], maxZoom: 11, animate: false });
   }
   function lawAn() { return kartenArt === 'lawinen'; }
+  function lawRang(k) { return k.stufe + (k.nah || 0) / 10 + (k.plus ? .01 : 0); }   // bei gleicher Stufe führt, wer im Umkreis mehr hat
   var markenStand = '';
-  function lawStand() { return ids.map(function (id) { var k = Lawinen.kurz(id); return id + k.stufe + k.nah + k.plus; }).join(); }
+  function lawStand() { return ids.map(function (id) { var k = Lawinen.kurz(id); return id + k.art + k.stufe + k.nah + k.plus; }).join(); }
   function markenZeigen() {
     if (!karte || reiter !== 'karte') return; markenStand = lawAn() ? lawStand() : '';
     var rang = rangJetzt(gueltig()), law = lawAn();   // auf der Lawinenkarte steht vorn, wo die Stufe am höchsten ist
-    var punkte = rang.map(function (r) { var p = karte.latLngToLayerPoint([r.g.lat, r.g.lon]); return { x: p.x, y: p.y, cm: law ? Lawinen.kurz(r.g.id).stufe : r.berg == null ? -1 : r.berg, r: r }; });
+    var punkte = rang.map(function (r) { var p = karte.latLngToLayerPoint([r.g.lat, r.g.lon]); return { x: p.x, y: p.y, cm: law ? lawRang(Lawinen.kurz(r.g.id)) : r.berg == null ? -1 : r.berg, r: r }; });
     var b = Schnee.buendeln(punkte, 36), belegt = b.map(function (m) { return [m.x - 20, m.y - 20, m.x + 20, m.y + 20]; });
     schicht.clearLayers();
     b.forEach(function (m, i) {
@@ -198,7 +199,8 @@
     if (alle.some(function (x) { return x.k.art === 'laedt'; })) return 'Lawinenstufen werden geladen …';
     if (!da.length) return (alle.some(function (x) { return x.k.art === 'fehlt'; }) ? 'Lawinenstufen sind gerade nicht erreichbar.' : 'Für deine Gebiete gibt es gerade keine Lawinenstufe.') + nicht;
     var s = Math.max.apply(null, da.map(function (x) { return x.k.stufe; })), min = function (f) { return Math.min.apply(null, da.map(function (x) { return x.k[f]; })); }, hoch = da.filter(function (x) { return x.k.stufe === s; }).map(function (x) { return x.g.kurz; });
-    return 'Lawinengefahr jetzt, abseits der Pisten (' + Lawinen.gueltig(min('bis'), min('am')) + '). Höchste Stufe in deinen Gebieten: ' + s + ', ' + Lawinen.wort(s) + ' (' + hoch.slice(0, 3).join(', ') + (hoch.length > 3 ? ' und ' + (hoch.length - 3) + ' weitere' : '') + ').';
+    var nah = Math.max.apply(null, da.map(function (x) { return x.k.nah || 0; })), ohne = alle.length - da.length;   // nie so tun, als wäre das Höchste bekannt, wenn Gebiete fehlen
+    return 'Lawinengefahr jetzt, abseits der Pisten (' + Lawinen.gueltig(min('bis'), min('am')) + '). Höchste ' + (ohne ? 'bekannte ' : '') + 'Stufe in deinen Gebieten: ' + s + ', ' + Lawinen.wort(s) + ' (' + hoch.slice(0, 3).join(', ') + (hoch.length > 3 ? ' und ' + (hoch.length - 3) + ' weitere' : '') + ')' + (nah > s ? ', im Umkreis bis ' + nah + ', ' + Lawinen.wort(nah) : '') + '.' + (ohne ? ' Für ' + (ohne === 1 ? '1 Gebiet' : ohne + ' Gebiete') + ' keine Angabe.' : '');
   }
   function lawinenFelder() {
     var alle = [].map.call($('rang').querySelectorAll('button'), function (b) {
@@ -317,7 +319,7 @@
     var d = gueltig(), rang = rangJetzt(d);
     standZeigen(); steuerZeigen(); satzZeigen(rang, d);
     if (reiter === 'liste') { listeZeigen(rang, d); lawinenFelder(); Lawinen.laden(lawinenZeigen); }
-    if (reiter === 'karte') { karteBauen(); if (karte) { if (!eingepasst && ids.length) { karte.invalidateSize({ pan: false }); einpassen(meine()); eingepasst = true; } kartenArtZeigen(); markenZeigen(); if (lawAn()) Lawinen.laden(lawinenZeigen); else Flaeche.zeigen(wahl, jetzt()); } }
+    if (reiter === 'karte') { karteBauen(); if (karte) { kartenArtZeigen(); if (!eingepasst && ids.length) { karte.invalidateSize({ pan: false }); einpassen(meine()); eingepasst = true; } markenZeigen(); if (lawAn()) Lawinen.laden(lawinenZeigen); else Flaeche.zeigen(wahl, jetzt()); } }
     if (offenesGebiet) { gebietZeigen(); messungHolen(); Lawinen.laden(lawinenZeigen); }
   }
   function reiterZeigen(r) {
