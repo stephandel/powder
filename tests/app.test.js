@@ -164,6 +164,11 @@ async function einTest(name, f, opt, init) {
     await ueberall(p, st, 2); await lawKarte(p); const tipp = async (id) => { await p.$eval('.law-flaeche[data-region="' + id + '"]', (e) => e.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: 420 }))); await p.clock.runFor(400); return p.textContent('.leaflet-popup-content'); };
     assert.match(await tipp('AT-07-15'), /^Tuxer Alpen West2Mäßig.*Gilt bis heute.*Ganzen Lawinenbericht öffnen$/); const v = await tipp('AT-08-01'); assert.doesNotMatch(v, /\dMäßig/); assert.match(v, /fehlt die Erlaubnis.*Vorarlberg$/);
   });
+  await test('Lawinenkarte: offenes Infofenster verliert die Stufe, sobald der Bericht abläuft', async (p, st) => {
+    await ueberall(p, st, 3); for (const q of Object.values(st.law.quellen)) for (const x of q.berichte) x.bis = st.law.jetzt + 400e3; await lawKarte(p);
+    await p.$eval('.law-flaeche[data-region="AT-07-15"]', (e) => e.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: 420 }))); await p.clock.runFor(400); assert.match(await p.textContent('.leaflet-popup-content'), /3Erheblich/);
+    await p.clock.runFor(480e3); assert.equal((await p.$$('.law-flaeche[data-law]')).length, 0); const x = await p.textContent('.leaflet-popup-content'); assert.doesNotMatch(x, /Erheblich/); assert.match(x, /^Tuxer Alpen West.*nicht, dass keine Gefahr besteht/);
+  });
   for (const id of ['stubai', 'soelden']) await test('Lawinenkarte: Marke mit mehreren Gebieten zeigt das mit der höchsten Stufe, ' + id, async (p, st) => {
     const r = await p.evaluate((x) => WARNREGIONEN[x][0], id); await ueberall(p, st, 2, { [r]: 4 }); await lawKarte(p); const m = await p.$$eval('.marke', (l) => l.map((e) => [e.getAttribute('aria-label'), e.querySelector('.marke-punkt').firstChild.textContent])), name = await p.evaluate((x) => GEBIETE_START.find((g) => g.id === x).name, id);
     const k = m.find(([a]) => a.startsWith(name)); assert.equal(k?.[1][0], '4', JSON.stringify(m)); assert.match(k[0], /weitere/);
