@@ -88,3 +88,12 @@ test('Zuordnung: Region am Ort zuerst, Umkreis dazu, abgelaufene Grenzen zählen
   const q = (id, w, o, x = {}) => ({ properties: { id, ...x }, geometry: { type: 'Polygon', coordinates: [[[w, 46], [o, 46], [o, 48], [w, 48], [w, 46]]] } }), r = warn.gueltige({ features: [q('A', 10, 11), q('B', 11, 12), q('ALT', 10, 12, { end_date: '2025-01-01' })] }, '2026-12-29');
   assert.deepEqual(warn.regionenVon({ lat: 47, lon: 10.99 }, r), { am: 'A', alle: ['A', 'B'] }); assert.deepEqual(warn.regionenVon({ lat: 47, lon: 10.5 }, r), { am: 'A', alle: ['A'] }); assert.equal(warn.regionenVon({ lat: 47, lon: 9.99 }, r).am, null);
 });
+test('Vereinfachte Grenzen: Nachbarn behalten dieselbe Linie, keine Region geht verloren', () => {
+  const zick = Array.from({ length: 21 }, (_, i) => [11 + (i % 2 ? 0.0008 : 0) + (i === 10 ? 0.05 : 0), 47 + i / 100]), f = (id, r) => ({ properties: { id }, geometry: { type: 'Polygon', coordinates: [r] } });
+  const v = warn.vereinfachen([f('A', [[10, 47], ...zick, [10, 47.2], [10, 47]]), f('B', [...zick.slice().reverse(), [12, 47], [12, 47.2], zick.at(-1)])]), punkte = (r) => { const p = []; for (let i = 0; i < r.length; i += 2) p.push(i ? [p.at(-1)[0] + r[i], p.at(-1)[1] + r[i + 1]] : [r[0], r[1]]); return p.map(String); };
+  const a = punkte(v.A[0][0]), b = punkte(v.B[0][0]), gemein = a.filter((x) => b.includes(x)); assert.ok(gemein.includes('47100,11050'), 'Knick fehlt'); assert.ok(gemein.length >= 4 && gemein.length < 12, String(gemein.length)); assert.deepEqual(a.filter((x) => +x.split(',')[1] > 10900 && !b.includes(x)), []);
+});
+test('Kartendatei passt zur Zuordnung: jede genannte Region ist da, der Ort liegt in seiner Region', async () => {
+  const j = JSON.parse(fs.readFileSync(new URL('../warnflaechen.json', import.meta.url))), alle = new Set(Object.values(globalThis.WARNREGIONEN).flat().filter((r) => /^(AT-07|AT-05|AT-08|CH-|DE-BY)/.test(r))); for (const r of alle) assert.ok(j.regionen[r]?.p.length, r);
+  await import('../gebiete.js'); await import('../lawinenkarte.js'); for (const g of globalThis.GEBIETE_START) { const r = globalThis.WARNREGIONEN[g.id]?.[0]; if (!r) continue; const drin = j.regionen[r].p.some((p) => { const l = globalThis.LawinenKarte.punkte(p[0]); let c = false; for (let i = 0, k = l.length - 1; i < l.length; k = i++) if (l[i][0] > g.lat !== l[k][0] > g.lat && g.lon < (l[k][1] - l[i][1]) * (g.lat - l[i][0]) / (l[k][0] - l[i][0]) + l[i][1]) c = !c; return c; }); assert.ok(drin, g.id); }
+});

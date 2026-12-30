@@ -4,7 +4,7 @@ const BUILD = 13;
 const CACHE = 'powder-' + BUILD;
 const KARTEN = 'powder-karten';   // Farbflächen: neueste aus dem Netz, sonst die zuletzt geladenen
 const HUELLE = ['./', 'index.html', 'base.css', 'tokens.css', 'app.css', 'powder.css', 'lib/leaflet.css', 'symbole.js', 'ikonen.js', 'lib/leaflet.min.js',
-  'gemeinsam.js', 'gebiete.js', 'schnee.js', 'version.js', 'karte-grund.js', 'karte-grund.jpg', 'flaeche.js', 'warnregionen.js', 'lawinen.js', 'app.js', 'meldung.js', 'mitteilungen.js', 'sw-mitteilungen.js', 'manifest.json', 'apple-touch-icon.png', 'app-symbol-512.png'];
+  'gemeinsam.js', 'gebiete.js', 'schnee.js', 'version.js', 'karte-grund.js', 'karte-grund.jpg', 'flaeche.js', 'warnregionen.js', 'lawinen.js', 'lawinenkarte.js', 'app.js', 'meldung.js', 'mitteilungen.js', 'sw-mitteilungen.js', 'manifest.json', 'apple-touch-icon.png', 'app-symbol-512.png'];
 
 self.MITTEILUNGEN = { appName: 'Powder', symbol: 'apple-touch-icon.png', eingebunden: true };
 importScripts('sw-mitteilungen.js');

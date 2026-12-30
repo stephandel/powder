@@ -62,7 +62,7 @@ body[data-reiter="karte"] .inhalt { block-size: 100dvh; display: flex; flex-dire
 #karte { position: absolute; inset: 0; background: var(--bg-2); font-family: var(--font); }
 #karte .leaflet-tile { filter: saturate(.55) brightness(1.04); }
 @media (prefers-color-scheme: dark) { #karte .leaflet-tile { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.88) saturate(.45); } }
-#karte .leaflet-control-attribution { font-size: 0.6875rem; line-height: 1.4; background: color-mix(in srgb, var(--bg-2) 88%, transparent); color: var(--label); }
+#karte .leaflet-control-attribution { font-size: 11px; line-height: 1.4; background: color-mix(in srgb, var(--bg-2) 88%, transparent); color: var(--label); }
 #karte .leaflet-control-attribution a { color: var(--label); text-decoration: underline; }
 .marke { display: flex; align-items: center; justify-content: center; }
 .marke-punkt {
@@ -76,12 +76,18 @@ body[data-reiter="karte"] .inhalt { block-size: 100dvh; display: flex; flex-dire
   font-size: 0.75rem; font-weight: 600; line-height: 1.2; color: var(--label); padding: 0 4px; border-radius: 6px; background: color-mix(in srgb, var(--bg-2) 85%, transparent);
 }
 .marke-name.oben { inset-block-start: auto; inset-block-end: 52px; }
-.karte-alle { position: absolute; z-index: 500; inset-block-start: var(--s2); inset-inline-end: var(--s2); min-block-size: var(--tap); padding: 0 var(--s4); border-radius: var(--r-chip); font-size: var(--fs-subhead); font-weight: 600; background: var(--leiste-bg); }
-.legende { position: absolute; z-index: 500; inset-block-end: 36px; inset-inline: var(--s2); max-inline-size: 480px; padding: 4px; border-radius: 10px; background: var(--leiste-bg); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+body[data-reiter="karte"][data-kartenart="lawinen"] :is(.steuer-art, .steuer-tage) { display: none; }
+.karte-leiste { position: absolute; z-index: 500; inset-block-start: var(--s2); inset-inline: var(--s2); display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s2); pointer-events: none; } .karte-leiste > * { pointer-events: auto; }
+.karten-art { background: var(--leiste-bg); border-radius: var(--r-chip); } .karten-art button { border-radius: var(--r-chip); }
+.law-flaeche { fill: #8A94A3; } .law-flaeche[data-law] { fill: var(--l); }
+.marke-punkt[data-law] { background: var(--l); color: var(--lt); } .legende span[data-law] { background: var(--l); color: var(--lt); } .legende .law-grau { background: #8A94A3; color: #000; }
+#karte .law-popup .leaflet-popup-content { font-size: var(--fs-footnote); } #karte .law-popup h3 { margin: 0; font-size: var(--fs-subhead); } #karte .law-popup .law-band b { font-size: 1.25rem; } #karte .law-popup .law-link { color: var(--akzent); margin-block-end: 0; }
+.karte-alle { min-block-size: var(--tap); padding: 0 var(--s4); border-radius: var(--r-chip); font-size: var(--fs-subhead); font-weight: 600; background: var(--leiste-bg); }
+.legende[hidden] { display: none; } .legende { position: absolute; z-index: 500; inset-block-end: calc(var(--quellen, 30px) + 6px); inset-inline: var(--s2); max-inline-size: 480px; padding: 4px; border-radius: 10px; background: var(--leiste-bg); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .legende div { display: flex; align-items: center; gap: 1px; } .legende div + div { margin-block-start: 2px; }
 .legende span { flex: 1; min-inline-size: 0; padding: 1px 0; text-align: center; background: var(--f); color: var(--ft); }
 .legende b { flex: none; padding-inline: 2px 5px; font-weight: 600; }
-.karte-hinweis { position: absolute; z-index: 500; inset-block-start: var(--s2); inset-inline: var(--s2) 130px; margin: 0; padding: var(--s2) var(--s3); border-radius: var(--r-button); font-size: var(--fs-footnote); line-height: 1.3; background: var(--leiste-bg); }
+.karte-hinweis { flex: 0 1 auto; margin: 0; padding: var(--s2) var(--s3); border-radius: var(--r-button); font-size: var(--fs-footnote); line-height: 1.3; background: var(--leiste-bg); }
 .leaflet-schnee-pane { mix-blend-mode: multiply; } .leaflet-schnee-pane.nah { mix-blend-mode: normal; opacity: .55; }
 .leaflet-relief-pane { background: none; }
 .ort { font: 500 0.6875rem/1 var(--font); color: #28323F; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
@@ -168,7 +174,6 @@ body[data-reiter="karte"] .inhalt { block-size: 100dvh; display: flex; flex-dire
   :root { --kopf-ist: calc(var(--kopf-quer) + var(--safe-top)); }
   .kopf { min-height: calc(var(--kopf-quer) + var(--safe-top)); }
   body[data-reiter="karte"] .inhalt { flex-direction: row; gap: var(--s2); }
-  .legende { inset-block-end: 22px; }
   body[data-reiter="karte"] .steuer { flex: 0 0 290px; margin: 0; overflow-y: auto; }
   body[data-reiter="karte"] .steuer-tage label { flex-basis: 100%; }
 }

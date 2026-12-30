@@ -88,8 +88,11 @@
   }
   function gueltig(bis, am) { var s = bis / 1000; return 'gilt bis ' + (PW.datum(s) === PW.datum(jetzt() / 1000) ? 'heute' : PW.wtag(s)) + ' ' + PW.uhr(s) + ', abgerufen ' + PW.uhr(am / 1000); }
   function kurz(id) { try { return kurzfassung(auswahl(w.WARNREGIONEN[id], frische(), jetzt())); } catch (e) { return kurzfassung({ art: 'unklar' }); } }
+  function region(r) {   // eine Warnregion auf der Karte: { stufe, html }; stufe 0 = keine Angabe
+    try { var a = auswahl([r], frische(), jetzt()); return { stufe: kurzfassung(a).stufe, html: html(a, jetzt()) }; } catch (e) { return { stufe: 0, html: '<p class="law-text">' + NICHT.unklar + ' Bitte im amtlichen Bericht nachsehen.</p>' }; }
+  }
   function zeigen(id) {
     try { return html(auswahl(w.WARNREGIONEN[id], frische(), jetzt()), jetzt()); } catch (e) { return '<p class="law-text">' + NICHT.unklar + ' Bitte im amtlichen Bericht nachsehen.</p>' + link('https://www.avalanches.org/', 'Zu den Lawinenwarndiensten'); }
   }
-  w.Lawinen = { laden: laden, zeigen: zeigen, auswahl: auswahl, html: html, kurz: kurz, kurzfassung: kurzfassung, gueltig: gueltig, wort: function (s) { return WORT[s].toLowerCase(); } };
+  w.Lawinen = { laden: laden, zeigen: zeigen, auswahl: auswahl, html: html, region: region, kurz: kurz, kurzfassung: kurzfassung, gueltig: gueltig, wort: function (s) { return WORT[s].toLowerCase(); } };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -70,10 +70,11 @@
       });
     }, 120);
   }
+  function aus() { clearTimeout(uhr); soll = ''; if (karte) karte.closePopup(); weg(''); }   // Lawinenkarte an: Schneefläche weg, laufendes Laden zählt nicht mehr
   function tipp(o) {
     if (!aktiv) return; var g = aktiv.g; if (o.lat < g.s || o.lat > g.n || o.lng < g.w || o.lng > g.e) return;
     var x = (o.lng - g.w) / (g.e - g.w) * g.b - .5, y = (my(g.n) - my(o.lat)) / (my(g.n) - my(g.s)) * g.h - .5, l = bei(aktiv.l, g, x, y);
     L.popup({ maxWidth: 220 }).setLatLng(o).setContent('<b>' + Schnee.cmText(bei(aktiv.cm, g, x, y)) + ' cm</b> Neuschnee' + (l >= .5 ? '<br>' + Math.round(l) + ' l Regen' : '')).openOn(karte);
   }
-  w.Flaeche = { REGEN: REGEN, bauen: bauen, zeigen: zeigen, tipp: tipp };
+  w.Flaeche = { REGEN: REGEN, bauen: bauen, zeigen: zeigen, aus: aus, tipp: tipp };
 })(window);

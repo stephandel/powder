@@ -8,7 +8,7 @@
   var KATALOG = Object.create(null); GEBIETE_KATALOG.forEach(function (g) { KATALOG[g.id] = g; });
 
   // Kaltstart: Auswahl immer auf Anfang; nur Gebiete und letzte Werte bleiben
-  var wahl = { art: ANFANG.art, tage: ANFANG.tage, tag: 0 }, reiter = 'karte', offenesGebiet = null;
+  var wahl = { art: ANFANG.art, tage: ANFANG.tage, tag: 0 }, reiter = 'karte', kartenArt = 'schnee', offenesGebiet = null;
   var ids = PW.merk('gebiete'); if (!Array.isArray(ids)) ids = GEBIETE_START.map(function (g) { return g.id; });
   ids = ids.filter(function (id) { return KATALOG[id]; });
   var daten = Object.create(null), alt = PW.merk('werte-1') || {};   // je Gebiet { stand, t0, berg[], tal[], … }; Kaputtes aus dem Speicher fällt weg
@@ -132,16 +132,27 @@
     Flaeche.bauen(karte, kacheln); schicht = L.layerGroup().addTo(karte);
     karte.on('zoomend', markenZeigen);
     karte.on('click', function (e) { Flaeche.tipp(e.latlng); });
+    if (window.ResizeObserver) { var qu = karte.attributionControl.getContainer(); new ResizeObserver(function () { if (qu.offsetHeight) $('karte').parentNode.style.setProperty('--quellen', qu.offsetHeight + 'px'); }).observe(qu); }   // die Legende steht immer über den Quellenangaben
     if (window.ResizeObserver) new ResizeObserver(function () { if (reiter === 'karte') karte.invalidateSize({ pan: false }); }).observe($('karte'));
+  }
+  function kartenArtZeigen() {
+    var law = lawAn(), vorher = document.body.dataset.kartenart; document.body.dataset.kartenart = kartenArt; $('legende').hidden = law; $('legende-law').hidden = !law;
+    $('karten-art').querySelectorAll('button').forEach(function (b) { var an = b.dataset.karte === kartenArt; b.setAttribute('aria-checked', an); b.tabIndex = an ? 0 : -1; });
+    $('karte').setAttribute('aria-label', law ? 'Karte der Skigebiete mit amtlicher Lawinenstufe' : 'Karte der Skigebiete mit Neuschnee in Zentimetern');
+    if (vorher !== kartenArt) { if (law) Flaeche.aus(); karte.invalidateSize({ pan: false }); }
+    LawinenKarte.zeigen(karte, law, function (t) { $('karte-hinweis').textContent = t; $('karte-hinweis').hidden = !t; });
   }
   function einpassen(liste) {
     if (!karte || !liste.length) return;
-    karte.fitBounds(L.latLngBounds(liste.map(function (g) { return [g.lat, g.lon]; })), { paddingTopLeft: [30, 40], paddingBottomRight: [30, $('karte').clientHeight - $('legende').offsetTop + 26], maxZoom: 11, animate: false });
+    karte.fitBounds(L.latLngBounds(liste.map(function (g) { return [g.lat, g.lon]; })), { paddingTopLeft: [30, 40], paddingBottomRight: [30, $('karte').clientHeight - $(lawAn() ? 'legende-law' : 'legende').offsetTop + 26], maxZoom: 11, animate: false });
   }
+  function lawAn() { return kartenArt === 'lawinen'; }
+  var markenStand = '';
+  function lawStand() { return ids.map(function (id) { var k = Lawinen.kurz(id); return id + k.stufe + k.nah + k.plus; }).join(); }
   function markenZeigen() {
-    if (!karte || reiter !== 'karte') return;
-    var rang = rangJetzt(gueltig());
-    var punkte = rang.map(function (r) { var p = karte.latLngToLayerPoint([r.g.lat, r.g.lon]); return { x: p.x, y: p.y, cm: r.berg == null ? -1 : r.berg, r: r }; });
+    if (!karte || reiter !== 'karte') return; markenStand = lawAn() ? lawStand() : '';
+    var rang = rangJetzt(gueltig()), law = lawAn();   // auf der Lawinenkarte steht vorn, wo die Stufe am höchsten ist
+    var punkte = rang.map(function (r) { var p = karte.latLngToLayerPoint([r.g.lat, r.g.lon]); return { x: p.x, y: p.y, cm: law ? Lawinen.kurz(r.g.id).stufe : r.berg == null ? -1 : r.berg, r: r }; });
     var b = Schnee.buendeln(punkte, 36), belegt = b.map(function (m) { return [m.x - 20, m.y - 20, m.x + 20, m.y + 20]; });
     schicht.clearLayers();
     b.forEach(function (m, i) {
@@ -151,8 +162,9 @@
         if (!belegt.every(function (o, j) { return j === i || o[2] < box[0] || o[0] > box[2] || o[3] < box[1] || o[1] > box[3]; })) return false;
         belegt.push(box); frei = l[0]; return true;
       });
-      var text = (r.berg == null ? r.g.name + ', keine Werte' : r.g.name + ', ' + cm(r.berg) + ' cm') + (mehr ? ', und ' + mehr + ' weitere mit weniger' : '');
-      var marke = L.marker([r.g.lat, r.g.lon], { zIndexOffset: 1000 - i * 10, keyboard: true, icon: L.divIcon({ className: 'marke', iconSize: [44, 44], html: '<span class="marke-punkt">' + cm(r.berg) + (mehr ? '<span class="marke-mehr">+' + mehr + '</span>' : '') + '</span>' + (frei ? '<span class="marke-name ' + frei + '">' + esc(r.g.kurz) + '</span>' : '') }) });
+      var k = law ? Lawinen.kurz(r.g.id) : null, zahl = law ? (k.stufe ? k.stufe + (k.plus ? '+' : '') : '–') : cm(r.berg);
+      var text = law ? r.g.name + lawText(k) + (mehr ? ', und ' + mehr + ' weitere mit gleicher, niedrigerer oder ohne Stufe' : '') : (r.berg == null ? r.g.name + ', keine Werte' : r.g.name + ', ' + cm(r.berg) + ' cm') + (mehr ? ', und ' + mehr + ' weitere mit weniger' : '');
+      var marke = L.marker([r.g.lat, r.g.lon], { zIndexOffset: 1000 - i * 10, keyboard: true, icon: L.divIcon({ className: 'marke', iconSize: [44, 44], html: '<span class="marke-punkt"' + (k && k.stufe ? ' data-law="' + k.stufe + '"' : '') + '>' + zahl + (mehr ? '<span class="marke-mehr">+' + mehr + '</span>' : '') + '</span>' + (frei ? '<span class="marke-name ' + frei + '">' + esc(r.g.kurz) + '</span>' : '') }) });
       function auf() { if (mehr && karte.getZoom() < 11) einpassen(m.punkte.map(function (p) { return p.r.g; })); else gebietOeffnen(r.g.id); }
       marke.on('click', auf); marke.on('keypress', function (e) { if (e.originalEvent.key === 'Enter') auf(); });
       schicht.addLayer(marke); var el = marke.getElement(); if (el) { el.setAttribute('aria-label', text); el.setAttribute('role', 'button'); }
@@ -176,13 +188,24 @@
   function lawinenZeigen() {   // Kasten im Gebiet und Felder in der Übersicht; nur anfassen, was sich ändert
     var el = $('lawinen'); if (el && offenesGebiet) { var h = Lawinen.zeigen(offenesGebiet); if (el.dataset.stand !== h) { el.innerHTML = h; el.dataset.stand = h; } }
     if (reiter === 'liste') { lawinenFelder(); satzZeigen(); }
+    if (reiter === 'karte' && lawAn()) { LawinenKarte.malen(); satzZeigen(); if (markenStand !== lawStand()) markenZeigen(); }
+  }
+  function lawText(k) {   // zum Vorlesen, in Übersicht und Karte gleich
+    var w = Lawinen.wort; return k.art === 'laedt' ? '' : !k.stufe ? ', Lawinengefahr: keine Angabe' : ', Lawinengefahr jetzt ' + k.stufe + ', ' + w(k.stufe) + (k.nah ? ', nahebei ' + k.nah + ', ' + w(k.nah) : '') + (k.plus ? ', daneben eine Region ohne bekannte Stufe' : '');
+  }
+  function lawKarteSatz() {
+    var alle = meine().map(function (g) { return { g: g, k: Lawinen.kurz(g.id) }; }), da = alle.filter(function (x) { return x.k.stufe; }), nicht = ' Das heißt nicht, dass keine Gefahr besteht.';
+    if (alle.some(function (x) { return x.k.art === 'laedt'; })) return 'Lawinenstufen werden geladen …';
+    if (!da.length) return (alle.some(function (x) { return x.k.art === 'fehlt'; }) ? 'Lawinenstufen sind gerade nicht erreichbar.' : 'Für deine Gebiete gibt es gerade keine Lawinenstufe.') + nicht;
+    var s = Math.max.apply(null, da.map(function (x) { return x.k.stufe; })), min = function (f) { return Math.min.apply(null, da.map(function (x) { return x.k[f]; })); }, hoch = da.filter(function (x) { return x.k.stufe === s; }).map(function (x) { return x.g.kurz; });
+    return 'Lawinengefahr jetzt, abseits der Pisten (' + Lawinen.gueltig(min('bis'), min('am')) + '). Höchste Stufe in deinen Gebieten: ' + s + ', ' + Lawinen.wort(s) + ' (' + hoch.slice(0, 3).join(', ') + (hoch.length > 3 ? ' und ' + (hoch.length - 3) + ' weitere' : '') + ').';
   }
   function lawinenFelder() {
     var alle = [].map.call($('rang').querySelectorAll('button'), function (b) {
-      var k = Lawinen.kurz(b.dataset.id), el = b.querySelector('.rang-law'), w = Lawinen.wort;
+      var k = Lawinen.kurz(b.dataset.id), el = b.querySelector('.rang-law');
       var h = k.art === 'laedt' ? '' : 'Lawinen ' + (k.stufe ? '<b data-law="' + k.stufe + '">' + k.stufe + (k.plus ? '+' : '') + '</b>' + (k.nah ? ' nahe <b data-law="' + k.nah + '">' + k.nah + '</b>' : '') : '<b>–</b>');
       if (el.dataset.stand !== h) { el.innerHTML = h; el.dataset.stand = h; }
-      b.setAttribute('aria-label', b.dataset.text + (k.art === 'laedt' ? '' : !k.stufe ? ', Lawinengefahr: keine Angabe' : ', Lawinengefahr jetzt ' + k.stufe + ', ' + w(k.stufe) + (k.nah ? ', nahebei ' + k.nah + ', ' + w(k.nah) : '') + (k.plus ? ', daneben eine Region ohne bekannte Stufe' : '')));
+      b.setAttribute('aria-label', b.dataset.text + lawText(k));
       return k;
     });
     var da = alle.filter(function (k) { return k.stufe; }), weg = alle.some(function (k) { return k.art === 'fehlt'; }), min = function (x) { return Math.min.apply(null, da.map(function (k) { return k[x]; })); };
@@ -195,7 +218,7 @@
     var hoch = rang.filter(function (r, i) { return !(i === 0 && s) && Lawinen.kurz(r.g.id).stufe >= 4; }).map(function (r) { return r.g.kurz; });
     return s + (hoch.length ? ' Lawinengefahr jetzt ab Stufe 4: ' + hoch.slice(0, 3).join(', ') + (hoch.length > 3 ? ' und ' + (hoch.length - 3) + ' weitere' : '') + '.' : '');
   }
-  function satzZeigen(rang, d) { d = d || gueltig(); rang = rang || rangJetzt(d); var s = satz(rang, d) + lawinenSatz(rang); if ($('satz').textContent !== s) $('satz').textContent = s; }
+  function satzZeigen(rang, d) { d = d || gueltig(); rang = rang || rangJetzt(d); var s = reiter === 'karte' && lawAn() && ids.length ? lawKarteSatz() : satz(rang, d) + lawinenSatz(rang); if ($('satz').textContent !== s) $('satz').textContent = s; }
   function liegtZeigen() { var el = $('liegt'); if (el) el.innerHTML = liegt(offenesGebiet); }
 
   // ---------- Gebiet ----------
@@ -294,7 +317,7 @@
     var d = gueltig(), rang = rangJetzt(d);
     standZeigen(); steuerZeigen(); satzZeigen(rang, d);
     if (reiter === 'liste') { listeZeigen(rang, d); lawinenFelder(); Lawinen.laden(lawinenZeigen); }
-    if (reiter === 'karte') { karteBauen(); if (karte) { if (!eingepasst && ids.length) { karte.invalidateSize({ pan: false }); einpassen(meine()); eingepasst = true; } markenZeigen(); Flaeche.zeigen(wahl, jetzt()); } }
+    if (reiter === 'karte') { karteBauen(); if (karte) { if (!eingepasst && ids.length) { karte.invalidateSize({ pan: false }); einpassen(meine()); eingepasst = true; } kartenArtZeigen(); markenZeigen(); if (lawAn()) Lawinen.laden(lawinenZeigen); else Flaeche.zeigen(wahl, jetzt()); } }
     if (offenesGebiet) { gebietZeigen(); messungHolen(); Lawinen.laden(lawinenZeigen); }
   }
   function reiterZeigen(r) {
@@ -303,7 +326,7 @@
     if (r === 'mehr') document.dispatchEvent(new Event('powder-mehr'));
     $('mehr-meldung').textContent = ''; window.scrollTo(0, 0); if (r === 'karte' && karte) karte.invalidateSize({ pan: false }); zeigen();
   }
-  function aufAnfang() { wahl.art = ANFANG.art; wahl.tage = ANFANG.tage; wahl.tag = 0; eingepasst = false; }
+  function aufAnfang() { wahl.art = ANFANG.art; wahl.tage = ANFANG.tage; wahl.tag = 0; kartenArt = 'schnee'; eingepasst = false; }
 
   // ---------- Bedienung ----------
   document.querySelectorAll('[data-ikon]').forEach(function (el) { el.insertAdjacentHTML('afterbegin', Ikon(el.dataset.ikon)); });
@@ -323,6 +346,8 @@
     var r = { ArrowRight: 1, ArrowLeft: -1 }[e.key], b = e.target.closest('[data-tag]'); if (!r || !b) return; e.preventDefault();
     var k = [].slice.call(this.children), t = k[(k.indexOf(b) + r + k.length) % k.length].dataset.tag; wahl.tag = +t; zeigen(); this.querySelector('[data-tag="' + t + '"]').focus();
   });
+  $('karten-art').addEventListener('click', function (e) { var b = e.target.closest('[data-karte]'); if (b) { kartenArt = b.dataset.karte; zeigen(); } });
+  pfeile($('karten-art'), function (b) { kartenArt = b.dataset.karte; zeigen(); });
   pfeile($('art'), function (b) { wahl.art = b.dataset.art; zeigen(); });
   pfeile($('tabbar'), function (b) { reiterZeigen(b.dataset.reiter); });
   $('tage').addEventListener('input', function () { wahl.tage = +this.value; zeigen(); });
