@@ -1,6 +1,6 @@
 # Plan: Lawinengefahr in Powder
 
-Stand 29.12.2026: Schritte 1 bis 3 (Kasten im Gebiet) gebaut, Stephans Ja zum Hochladen bei Grün liegt vor. Offen: 4 (Übersicht) und 5 (Karte). Endgültige Regeln stehen im README.
+Stand 30.12.2026: Schritte 1 bis 3 (Kasten im Gebiet) live seit 29.12. Korrektur nach der Fable-Prüfung = Build 12, Zweig `fable-funde`, wartet auf Stephans Ja. Schritt 4 (Übersicht) gebaut auf Zweig `lawinen-uebersicht`, nicht freigegeben, vor dem Hochladen `node tools/bauen.js`. Offen: 5 (Karte). Endgültige Regeln stehen im README.
 Bilder: `entwuerfe/lawinen-2026-12-29/entwurf-lawinen.png` und `entwurf-lawinen-sonderfaelle.png` (nur auf diesem Mac, nicht im Git).
 
 ## Ziel

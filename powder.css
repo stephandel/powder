@@ -96,8 +96,8 @@ body[data-reiter="karte"] .inhalt { block-size: 100dvh; display: flex; flex-dire
 .rang button:focus-visible { outline-offset: -2px; }
 .rang-cm { grid-row: 1 / 3; block-size: 56px; border-radius: var(--r-button); display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--f); color: var(--ft); font-size: 1.375rem; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .rang-cm small { font-size: 0.6875rem; font-weight: 600; }
-.rang-kopf { display: flex; align-items: baseline; gap: var(--s2); min-inline-size: 0; }
-.rang-name { flex: 1; min-inline-size: 0; font-size: var(--fs-body); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rang-kopf { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); min-inline-size: 0; }
+.rang-name { flex: 1 1 7.5rem; min-inline-size: 0; font-size: var(--fs-body); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rang-tal { flex: none; font-size: var(--fs-footnote); color: var(--nebentext); font-variant-numeric: tabular-nums; }
 .balken { display: block; inline-size: 100%; }
 .balken .an { fill: var(--balken); } .balken .aus { fill: var(--balken); opacity: .38; }
@@ -121,6 +121,8 @@ body[data-reiter="karte"] .inhalt { block-size: 100dvh; display: flex; flex-dire
 .law-band span { font-size: var(--fs-subhead); line-height: 1.25; } .law-band small { display: block; font-size: var(--fs-footnote); color: var(--nebentext); }
 .law-link { display: flex; align-items: center; min-block-size: var(--tap); margin-block-end: calc(-1 * var(--s2)); font-size: var(--fs-subhead); font-weight: 600; color: var(--akzent); }
 /* Farben der europäischen Lawinengefahrenskala (EAWS); Stufe 5 schwarz mit weißer Zahl */
+.rang-law { flex: none; font-size: var(--fs-footnote); color: var(--nebentext); } .rang-law:empty { display: none; }
+.rang-law b { display: inline-block; min-inline-size: 1.6em; padding: .1em .3em; border-radius: 6px; text-align: center; background: var(--l); color: var(--lt); }
 [data-law="1"] { --l: #CCFF66; --lt: #000; } [data-law="2"] { --l: #FFFF00; --lt: #000; } [data-law="3"] { --l: #FF9900; --lt: #000; } [data-law="4"] { --l: #FF0000; --lt: #000; } [data-law="5"] { --l: #000; --lt: #fff; }
 .liegt > div { display: flex; align-items: center; gap: var(--s3); }
 .liegt-cm { margin: 0; flex: none; font-size: 1.75rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; } .liegt-cm small { font-size: 0.9375rem; }

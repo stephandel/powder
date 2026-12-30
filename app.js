@@ -113,9 +113,9 @@
     var n = jetzt(), f = Schnee.zeitraum(wahl, n), max = 10, reihen = {};
     rang.forEach(function (r) { if (d[r.g.id]) { reihen[r.g.id] = Schnee.tage(d[r.g.id], n); reihen[r.g.id].forEach(function (t) { if (t.cm > max) max = t.cm; }); } });
     $('rang').innerHTML = rang.map(function (r) {
-      return '<li><button type="button" data-id="' + r.g.id + '" aria-label="' + esc(r.g.name + ', ' + zeitraumText() + ': Berg ' + (r.berg == null ? 'keine Werte' : cm(r.berg) + ' cm, Tal ' + cm(r.tal) + ' cm')) + '">' +
+      return '<li><button type="button" data-id="' + r.g.id + '" data-text="' + esc(r.g.name + ', ' + zeitraumText() + ': Berg ' + (r.berg == null ? 'keine Werte' : cm(r.berg) + ' cm, Tal ' + cm(r.tal) + ' cm')) + '">' +
         '<span class="rang-cm" data-stufe="' + Schnee.stufe(r.berg) + '">' + cm(r.berg) + '<small>cm</small></span>' +
-        '<span class="rang-kopf"><span class="rang-name">' + esc(r.g.name) + '</span><span class="rang-tal">Tal ' + cm(r.tal) + '</span></span>' +
+        '<span class="rang-kopf"><span class="rang-name">' + esc(r.g.name) + '</span><span class="rang-law"></span><span class="rang-tal">Tal ' + cm(r.tal) + '</span></span>' +
         (reihen[r.g.id] ? balken(reihen[r.g.id], f, max, 28) : '<span class="rang-tal">Noch keine Werte</span>') + '</button></li>';
     }).join('');
   }
@@ -173,7 +173,21 @@
     var heute = PW.datum(s.zeit) === PW.datum(n), wann = s.tag ? PW.wtag(s.zeit) + ' ' + PW.datum(s.zeit) + ' früh' : (heute ? 'heute' : PW.wtag(s.zeit) + ' ' + PW.datum(s.zeit)) + ' ' + PW.uhr(s.zeit);
     return '<p class="liegt-cm">' + PW.zahl(s.cm) + '<small> cm</small></p><p class="liegt-ort"><b>' + esc(s.name) + '</b>, ' + PW.zahl(s.hoehe) + ' m, ' + (s.km < 1 ? 'im Gebiet' : s.km + ' km entfernt') + '<br>Gemessen ' + wann + ' · ' + esc(MESSNETZ[s.quelle] || '') + '</p>';
   }
-  function lawinenZeigen() { var el = $('lawinen'); if (el && offenesGebiet) el.innerHTML = Lawinen.zeigen(offenesGebiet); }
+  function lawinenZeigen() {   // Kasten im Gebiet und Felder in der Übersicht; nur anfassen, was sich ändert
+    var el = $('lawinen'); if (el && offenesGebiet) { var h = Lawinen.zeigen(offenesGebiet); if (el.dataset.stand !== h) { el.innerHTML = h; el.dataset.stand = h; } }
+    if (reiter === 'liste') { lawinenFelder(); satzZeigen(); }
+  }
+  function lawinenFelder() {
+    [].forEach.call($('rang').querySelectorAll('button'), function (b) {
+      var k = Lawinen.kurz(b.dataset.id), el = b.querySelector('.rang-law'), h = k ? '<span class="rang-law-wort">Lawinen </span><b data-law="' + k.stufe + '">' + k.stufe + (k.plus ? '+' : '') + '</b>' : '';
+      if (el.dataset.stand !== h) { el.innerHTML = h; el.dataset.stand = h; }
+      b.setAttribute('aria-label', b.dataset.text + (k ? ', Lawinengefahr ' + k.stufe + ', ' + k.wort.toLowerCase() + (k.plus ? ', daneben eine Region ohne bekannte Stufe' : '') : ''));
+    });
+  }
+  function satzZeigen(rang, d) {   // ab Stufe 3 gehört die Lawinengefahr zum Ort mit dem meisten Schnee dazu
+    d = d || gueltig(); rang = rang || rangJetzt(d); var s = satz(rang, d), k = reiter === 'liste' && rang.length && rang[0].berg >= 0.5 ? Lawinen.kurz(rang[0].g.id) : null;
+    if (k && k.stufe >= 3) s += ' Lawinengefahr ' + rang[0].g.kurz + ': Stufe ' + k.stufe + ', ' + k.wort.toLowerCase() + '.'; if ($('satz').textContent !== s) $('satz').textContent = s;
+  }
   function liegtZeigen() { var el = $('liegt'); if (el) el.innerHTML = liegt(offenesGebiet); }
 
   // ---------- Gebiet ----------
@@ -270,8 +284,8 @@
   // ---------- Anzeige ----------
   function zeigen() {
     var d = gueltig(), rang = rangJetzt(d);
-    standZeigen(); steuerZeigen(); $('satz').textContent = satz(rang, d);
-    if (reiter === 'liste') listeZeigen(rang, d);
+    standZeigen(); steuerZeigen(); satzZeigen(rang, d);
+    if (reiter === 'liste') { listeZeigen(rang, d); lawinenFelder(); Lawinen.laden(lawinenZeigen); }
     if (reiter === 'karte') { karteBauen(); if (karte) { if (!eingepasst && ids.length) { karte.invalidateSize({ pan: false }); einpassen(meine()); eingepasst = true; } markenZeigen(); Flaeche.zeigen(wahl, jetzt()); } }
     if (offenesGebiet) { gebietZeigen(); messungHolen(); Lawinen.laden(lawinenZeigen); }
   }
@@ -366,6 +380,7 @@
   });
   window.addEventListener('online', function () { laden(); });
   setInterval(function () { if (!document.hidden) { zeigen(); laden(); } }, 600e3);
+  setInterval(function () { if (!document.hidden) lawinenZeigen(); }, 60e3);   // abgelaufene Stufen verschwinden gleich, nicht erst nach 10 Minuten
 
   if (history.state && history.state.blatt) history.replaceState(null, '');
   wahlHolen(); reiterZeigen('karte'); laden(); nachFassungSehen();

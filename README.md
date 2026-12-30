@@ -32,6 +32,7 @@ Alle Werte kommen aus Wettermodellen, auch „Gefallen“. Open-Meteo rechnet fe
 Im Gebiet steht die amtliche Stufe, nichts davon ist gerechnet. Grundsatz: lieber keine Stufe als eine falsche oder alte.
 - `server/lawinen.mjs`: Der Dienst holt die Berichte alle 30 Minuten (nach Fehler oder bis 3 Stunden nach Ablauf alle 5) und gibt sie unter `/api/lawinen` verkleinert weiter. Nur Tirol, Salzburg und Schweiz (alle CC BY 4.0). Bayern verlangt eine Einwilligung, für Vorarlberg war keine Lizenz zu finden: dort nur der Link.
 - `lawinen.js`: Auswahl und Anzeige. Keine Stufe, wenn der Bericht abgelaufen ist, der Dienst die Quelle seit 3 Stunden nicht erreicht hat, die App seit 1 Stunde nichts Neues bekam oder etwas im Bericht unbekannt ist. Nichts wird im Gerät gespeichert.
+- Übersicht: je Gebiet die höchste Stufe aus Ort, Umkreis und Tageszeit (`Lawinen.kurz`), „+“ bei einer Nachbarregion ohne bekannte Stufe; ab Stufe 3 nennt sie auch der Satz oben. Abgelaufenes verschwindet binnen einer Minute.
 - `warnregionen.js` erzeugt `node tools/warnregionen.js` aus den EAWS-Grenzen (CC0). Vor jedem Winter neu erzeugen, die Grenzen ändern sich. Oben steht immer der ganze Bericht der Region am Ort. Gilt im Umkreis von 3 km irgendwo eine höhere Stufe, steht sie mit Namen darunter; sie ersetzt die eigene nie, sonst ginge auf anderer Höhe oder zu anderer Tageszeit eine Stufe verloren. Nachbarn, deren Stufe fehlt oder nicht gezeigt werden darf, werden genannt.
 - Die europäische Skala wird überarbeitet (geplant ab Winter 2027/28): dann Namen und Farben prüfen.
 
@@ -47,7 +48,7 @@ Im Gebiet steht die amtliche Stufe, nichts davon ist gerechnet. Grundsatz: liebe
 
 ## Mitteilung bei Neuschnee
 - `server/` ist ein eigener kleiner Dienst bei Cloudflare (`powder-mitteilungen`), Baustein M217 der Bibliothek. Ein Wecker prüft alle 5 Minuten, wer dran ist: je Gerät einmal am Tag zur gewählten Uhrzeit (6 bis 21 Uhr), Menge 5 bis 50 cm, nächste 24 Stunden am Berg, gerechnet mit demselben `schnee.js` wie die App. Bei Ausfällen wird drei Stunden lang nachgeholt.
-- In der App: `meldung.js` (Bedienung), `mitteilungen.js` und `sw-mitteilungen.js` (Kopien aus der Bibliothek). Der Dienst wird erst gefragt, wenn jemand „Mehr“ oder ein Gebiet öffnet (Lawinengefahr) oder Mitteilungen an hat.
+- In der App: `meldung.js` (Bedienung), `mitteilungen.js` und `sw-mitteilungen.js` (Kopien aus der Bibliothek). Der Dienst wird erst gefragt, wenn jemand „Mehr“, die Übersicht oder ein Gebiet öffnet (Lawinengefahr) oder Mitteilungen an hat.
 - Gespeichert werden Mitteilungs-Adresse mit Schlüsseln, zufällige Gerätekennung, Gebiete, Menge und Uhrzeit. Höchstens 1000 Geräte, Bremse je Anschluss, Aufrufe nur von der Seite der App.
 - Schlüssel nur in `_privat/` (nicht im Projekt). Veröffentlichen mit Okay: `FREIGABE=ja server/veroeffentlichen.sh`.
 - Tests: `node --test tests/regeln.test.mjs`, `node tests/dienst.test.mjs` (startet den Dienst lokal).

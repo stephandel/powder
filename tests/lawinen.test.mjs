@@ -50,6 +50,11 @@ test('Alle fünf Stufen: Zahl und Wort stimmen', async () => {
     const f = kopie(FIX.tirol); for (const b of f.bulletins) b.dangerRatings = [{ mainValue: wort }]; const a = w('hintertux', await D.auffrischen({}, J, netz({ tirol: [200, f] }))); assert.deepEqual(kurz(a), [s + ',,']); assert.match(globalThis.Lawinen.html(a, J), new RegExp('data-law="' + s + '">' + s + '</b><span><strong>' + name + '<'));
   }
 });
+test('Kurzfassung für die Übersicht: höchste Stufe aus Ort, Umkreis und Tageszeit; + wenn ein Nachbar unbekannt ist; sonst nichts', () => {
+  const k = globalThis.Lawinen.kurzfassung; assert.deepEqual(k(ort([[2]], [[1]])), { stufe: 2, wort: 'Mäßig', plus: false }); assert.deepEqual(k(ort([[3]], [[4, 2400], [2, null, 2400]])), { stufe: 4, wort: 'Groß', plus: false });
+  assert.equal(k(ort([[1, null, null, 'frueh'], [3, null, null, 'spaet']], [[1]])).stufe, 3); assert.equal(k(ort([[2]], null)).plus, true); assert.deepEqual(k(w('stanton', stand)), { stufe: 2, wort: 'Mäßig', plus: true });
+  for (const id of ['lech', 'garmisch', 'feldberg']) assert.equal(k(w(id, stand)), null, id); assert.equal(k(w('hintertux', stand, T('2026-12-29T17:00'))), null);
+});
 test('Abrufzeit steht dabei', () => { assert.match(globalThis.Lawinen.html(w('hintertux', stand), J), /abgerufen 10:00/); });
 test('Ohne Berichte (Sommer) nur alle 30 Minuten fragen; kurz nach dem Ablauf weiter alle 5', async () => {
   const leer = { bulletins: [] }, n = netz({ tirol: [200, leer], slf: [200, leer], salzburg: [404] }), sommer = await D.auffrischen({}, J, n); assert.equal(D.faellig(sommer.tirol, J + 5 * 60e3), false); assert.equal(D.faellig(sommer.tirol, J + 30 * 60e3), true);

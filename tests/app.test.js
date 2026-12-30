@@ -14,6 +14,8 @@ let fassung = 0, versionAlt = 0;   // Tests zur Aktualisierung: diese Build-Numm
 const srv = http.createServer((q, r) => { let p = new URL(q.url, U).pathname; if (p === '/') p = '/index.html'; if (p === '/karten/stationen.json') { r.writeHead(200); return r.end(STATIONEN); } if (p.startsWith('/karten/')) { r.writeHead(200); return r.end(p.endsWith('.json') ? INDEX(2) : KARTE); } try { let b = fs.readFileSync(path.join(W, p)); if (fassung && (p === '/sw.js' || p === '/version.js')) b = String(b).replace(/(BUILD = |build: )\d+/, '$1' + (p === '/version.js' && versionAlt || fassung)); r.writeHead(200, { 'content-type': T[path.extname(p)] || 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); } });
 const LAWINEN = (o = {}) => { const ms = JETZT * 1000, b = (regionen, stufen, x) => ({ von: ms - 3600e3, bis: ms + 3600e3, regionen, stufen, probleme: ['wind_slab', 'persistent_weak_layers'], ...x });
   return { jetzt: ms, quellen: { tirol: { am: ms - 60e3, versuch: ms, berichte: [b(['AT-07-23-02', 'AT-07-15'], [{ s: 2, ab: null, unter: 2400, zeit: '' }, { s: 3, ab: 2400, unter: null, zeit: '' }])] }, slf: { am: ms - 60e3, versuch: ms, berichte: [b(['CH-5124'], [{ s: 4, ab: null, unter: null, zeit: '' }])] }, salzburg: { am: ms - 4 * 3600e3, versuch: ms, berichte: [b(['AT-05-10'], [{ s: 1, ab: null, unter: null, zeit: '' }])] }, ...o } }; };
+// Lädt die App sich neu, während noch ein eigener Abruf läuft, bricht WebKit ihn ab und meldet das so. Nur bei „Aktualisieren“ erlaubt.
+const ABBRUCH = /^\/localhost:\d+\/karten\/\S+ due to access control checks\.$/;
 let gut = 0, schlecht = 0, b;
 async function seite(opt = {}, init) {
   const c = await b.newContext({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', ...opt });
@@ -44,7 +46,7 @@ async function test(name, f, opt, init, allein) {
   const l = einTest(name, f, opt, init).finally(() => laufend.delete(l)); laufend.add(l);
 }
 async function einTest(name, f, opt, init) {
-  let s; try { s = await seite(opt, init); await f(s.p, s.st, s.c); assert.deepEqual(s.st.fehler, []); gut++; console.log('✔ ' + name); }
+  let s; try { s = await seite(opt, init); await f(s.p, s.st, s.c); assert.deepEqual(s.st.fehler.filter((x) => !(name.startsWith('Aktualisieren') && ABBRUCH.test(x))), []); gut++; console.log('✔ ' + name); }
   catch (e) { schlecht++; console.log('✖ ' + name + '\n   ' + String(e.message).split('\n').slice(0, 6).join('\n   ')); } finally { if (s) await s.c.close(); }
 }
 (async () => {
@@ -112,6 +114,23 @@ async function einTest(name, f, opt, init) {
   await test('Lawinen: Uhr zurückgestellt und Dienst weg: keine Stufe; Dienst wieder da: neu geholt', async (p, st) => {
     const neu = async () => { await p.tap('#blatt-gebiet [data-zu]'); await warte(p, () => document.getElementById('blatt-gebiet').hidden); await p.tap('[data-id=hintertux]'); await p.waitForTimeout(150); return p.textContent('#lawinen'); };
     st.law = lange(); assert.match(await lawine(p, 'hintertux'), /^3Erheblich/); await p.clock.runFor(1900e3); st.law = null; await p.clock.setSystemTime(F.jetzt + 900e3); assert.match(await neu(), /nicht erreichbar/); st.law = lange(); await p.clock.setSystemTime(F.jetzt + 200e3); await neu(); assert.match(await neu(), /^3Erheblich/);
+  });
+  const felder = (p) => p.$$eval('.rang li button', (l) => Object.fromEntries(l.map((x) => [x.dataset.id, x.querySelector('.rang-law')?.textContent || '']))), uebersicht = async (p) => { await fertig(p); await p.tap('#tab-liste'); await warte(p, () => document.querySelector('.rang-law b')); };
+  await test('Lawinen in der Übersicht: Stufe nur wo bekannt, auch zum Vorlesen; Erklärung und Quellen darunter; Tipp öffnet das Gebiet', async (p, st) => {
+    await uebersicht(p); const f = await felder(p); assert.equal(f.hintertux, 'Lawinen 3'); assert.equal(f.laax, 'Lawinen 4'); for (const id of ['kitzsteinhorn', 'lech', 'garmisch', 'feldberg']) assert.equal(f[id], '', id);
+    assert.match(await p.getAttribute('[data-id=hintertux]', 'aria-label'), /Tal \d+ cm, Lawinengefahr 3, erheblich$/); assert.doesNotMatch(await p.getAttribute('[data-id=lech]', 'aria-label'), /Lawinen/);
+    assert.match(await p.textContent('#law-hinweis'), /abseits der Pisten.*nicht, dass keine Gefahr besteht.*Land Tirol.*Salzburg.*SLF/); assert.equal(st.lawAbrufe, 1); await p.tap('[data-id=hintertux]'); assert.match(await p.textContent('#lawinen'), /^3Erheblich/); assert.equal(st.lawAbrufe, 1);
+  });
+  await test('Lawinen in der Übersicht: Satz nennt Stufe 3 und höher am Ort mit dem meisten Schnee', async (p, st) => {
+    const alle = [...new Set([].concat(...await p.evaluate(() => GEBIETE_START.map((g) => WARNREGIONEN[g.id] || []))))]; for (const q of Object.values(st.law.quellen)) { q.am = st.law.jetzt; q.berichte = [{ ...q.berichte[0], regionen: alle, stufen: [{ s: 3, ab: null, unter: null, zeit: '' }] }]; }
+    await uebersicht(p); const top = await p.$eval('.rang li button', (b) => b.querySelector('.rang-law').textContent); const s = await p.textContent('#satz'); assert.equal(/^Am meisten: ([^,]+),.*Lawinengefahr \1: Stufe 3, erheblich\.$/.test(s), !!top, s + ' | ' + top); await p.tap('#tab-karte'); assert.doesNotMatch(await p.textContent('#satz'), /Lawinen/);
+  });
+  await test('Lawinen in der Übersicht: abgelaufen verschwindet binnen einer Minute, Dienst weg zeigt nichts', async (p, st) => {
+    for (const q of Object.values(st.law.quellen)) for (const x of q.berichte) x.bis = st.law.jetzt + 200e3; await uebersicht(p); st.law = null; await p.clock.runFor(270e3); assert.deepEqual(Object.values(await felder(p)).filter(Boolean), []);
+  });
+  for (const [b, gross] of [[320, ''], [320, '200%'], [402, '']]) await test('Lawinen in der Übersicht: Name bleibt lesbar, kein Überlauf, ' + b + ' px ' + gross, async (p) => {
+    await p.setViewportSize({ width: b, height: 700 }); if (gross) await p.addStyleTag({ content: 'html{font-size:' + gross + '!important}' }); await uebersicht(p);
+    assert.deepEqual(await p.$$eval('.rang *, #law-hinweis *', (l) => l.filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className)), []); const breit = await p.$$eval('.rang-name', (l) => Math.min(...l.map((e) => e.getBoundingClientRect().width))); assert.ok(breit >= 110, 'Name nur ' + breit + ' px breit');
   });
   await test('Lawinen: Schweiz mit Link auf slf.ch', async (p) => { assert.match(await lawine(p, 'laax'), /^4Großfür die ganze Region/); assert.equal(await p.getAttribute('#lawinen .law-text a', 'href'), 'https://www.slf.ch'); });
   for (const [id, was, muster] of [['kitzsteinhorn', 'Quelle hängt seit Stunden', /^Die Stufe ist gerade nicht erreichbar\. Das heißt nicht/], ['garmisch', 'Bayern', /^Die Stufe zeigen wir hier nicht.*Lawinenwarndienst Bayern$/], ['lech', 'Vorarlberg', /Vorarlberg$/], ['feldberg', 'ohne Bericht', /kennen wir keinen amtlichen Lawinenbericht\. Das heißt nicht/]])

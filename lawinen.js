@@ -49,6 +49,11 @@
     function stufe(l, h, z, wald) { return l.reduce(function (m, s) { var ab = s.ab === 'wald' ? wald : s.ab || 0, unter = s.unter === 'wald' ? wald : s.unter || 1e5; return (!s.zeit || s.zeit === z) && h >= ab && h < unter ? Math.max(m, s.s) : m; }, 0); }
     return [1500, 1800, 2200].some(function (wald) { return ['frueh', 'spaet'].some(function (z) { for (var h = 0; h <= 5000; h += 50) if (stufe(n, h, z, wald) > stufe(b, h, z, wald)) return true; return false; }); });
   }
+  // Für die Übersicht: höchste Stufe aus Ort, Umkreis und Tageszeit; plus = für einen Nachbarn kennen wir keine. null = keine Stufe zu zeigen
+  function kurzfassung(a) {
+    if (a.art !== 'stufe') return null; var s = Math.max.apply(null, a.stufen.map(function (x) { return x.s; }).concat(a.hoeher.map(function (h) { return h.stufe; })));
+    return { stufe: s, wort: WORT[s], plus: !!(a.offen.length || a.leer.length) };
+  }
   function meter(v, wo) { return v === 'wald' ? wo + ' der Waldgrenze' : wo + ' ' + PW.zahl(v) + ' m'; }
   function hoehe(s) { return s.ab && s.unter ? meter(s.ab, 'über') + ', ' + meter(s.unter, 'unter') : s.ab ? meter(s.ab, 'über') : s.unter ? meter(s.unter, 'unter') : 'für die ganze Region'; }
   function link(url, text) { return '<a class="law-link" target="_blank" rel="noopener noreferrer" href="' + PW.esc(url) + '">' + PW.esc(text) + '</a>'; }
@@ -76,9 +81,12 @@
     fetch(DIENST, { signal: ab.signal, cache: 'no-store', referrerPolicy: 'no-referrer' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { if (!j || !j.quellen || !(j.jetzt > 0)) throw 0; daten = j; geholt = spaetestens = Date.now(); versatz = j.jetzt - geholt; })
       .catch(function () { if (!daten) daten = { fehlt: true }; }).then(function () { clearTimeout(uhr); laeuft = false; fertig(); });
   }
-  function zeigen(id) {
-    var n = Date.now(), frisch; spaetestens = Math.max(spaetestens, n); frisch = daten === null || (n >= spaetestens - 1000 && n - geholt < HALTBAR) ? daten : {};
-    try { return html(auswahl(w.WARNREGIONEN[id], frisch, jetzt()), jetzt()); } catch (e) { return '<p class="law-text">' + NICHT.unklar + ' Bitte im amtlichen Bericht nachsehen.</p>' + link('https://www.avalanches.org/', 'Zu den Lawinenwarndiensten'); }
+  function frische() {
+    var n = Date.now(), frisch; spaetestens = Math.max(spaetestens, n); frisch = daten === null || (n >= spaetestens - 1000 && n - geholt < HALTBAR) ? daten : {}; return frisch;
   }
-  w.Lawinen = { laden: laden, zeigen: zeigen, auswahl: auswahl, html: html };
+  function kurz(id) { try { return kurzfassung(auswahl(w.WARNREGIONEN[id], frische(), jetzt())); } catch (e) { return null; } }
+  function zeigen(id) {
+    try { return html(auswahl(w.WARNREGIONEN[id], frische(), jetzt()), jetzt()); } catch (e) { return '<p class="law-text">' + NICHT.unklar + ' Bitte im amtlichen Bericht nachsehen.</p>' + link('https://www.avalanches.org/', 'Zu den Lawinenwarndiensten'); }
+  }
+  w.Lawinen = { laden: laden, zeigen: zeigen, auswahl: auswahl, html: html, kurz: kurz, kurzfassung: kurzfassung };
 })(typeof window !== 'undefined' ? window : globalThis);
