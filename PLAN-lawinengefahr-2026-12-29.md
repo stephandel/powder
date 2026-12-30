@@ -1,6 +1,6 @@
 # Plan: Lawinengefahr in Powder
 
-Stand 30.12.2026: Schritte 1 bis 3 (Kasten im Gebiet) live seit 29.12. Korrektur nach der Fable-Prüfung = Build 12, live seit 30.12. Schritt 4 (Übersicht) gebaut auf Zweig `lawinen-uebersicht`, Funde der Opus-Prüfung vom 30.12. behoben, nicht freigegeben, vor dem Hochladen `node tools/bauen.js`. Offen: 5 (Karte). Endgültige Regeln stehen im README.
+Stand 30.12.2026: Schritte 1 bis 3 (Kasten im Gebiet) live seit 29.12. Korrektur nach der Fable-Prüfung = Build 12, live seit 30.12. Schritt 4 (Übersicht) gebaut auf Zweig `lawinen-uebersicht`, Funde der Opus-Prüfung vom 30.12. behoben, live als Build 13 seit 30.12. mit Stephans Ja. Offen: 5 (Karte). Endgültige Regeln stehen im README.
 Bilder: `entwuerfe/lawinen-2026-12-29/entwurf-lawinen.png` und `entwurf-lawinen-sonderfaelle.png` (nur auf diesem Mac, nicht im Git).
 
 ## Ziel
