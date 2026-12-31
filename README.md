@@ -14,18 +14,31 @@ Web-App fürs Snowboarden: Wo ist in den letzten 1 bis 14 Tagen wie viel Neuschn
 ## Schneemengen
 Alle Werte kommen aus Wettermodellen, auch „Gefallen“. Open-Meteo rechnet fest 0,7 cm Schnee je Liter Wasser. Kalter Schnee liegt lockerer, darum rechnet Powder mit der Schneedichte nach Hedstrom und Pomeroy (1998). Vergleich am 28.12.2026 mit 44 Schweizer SLF-Stationen über 7 Tage: Summe 104 % der Stationswerte (feste 0,7: 60 %), mittlere Abweichung je Station 9,3 cm (vorher 13,8 cm). Das Zeitfenster der SLF-Tageswerte ist nicht dokumentiert; die Zahlen gelten für „8 Uhr bis 8 Uhr“, mit „0 bis 24 Uhr“ sind es 91 % (feste 0,7: 53 %). An Tagen mit 10 cm und mehr ist die mittlere Abweichung mit 9,9 cm genauso groß wie vorher. Das ist eine einzige Woche und nur die Schweiz; einzelne Tage können deutlich danebenliegen.
 
+Zweiter Vergleich am 31.12.2026, breiter und mit echten Handmessungen (`python3 tools/eichung-winter.py`): 42 Schweizer Messorte ab 1200 m, Winter 2024/25 und 2025/26 (Dezember bis März) und Dezember 2026, 11.138 Tage, jeweils 7 bis 7 Uhr.
+| Lage | Summe gegen Messung | feste 0,7 |
+|---|---|---|
+| alle | 76 % | 47 % |
+| 1200 bis 1500 m | 69 % | 45 % |
+| 1500 bis 1800 m | 73 % | 46 % |
+| 1800 bis 2200 m | 84 % | 49 % |
+| über 2200 m (nur 531 Tage) | 113 % | 59 % |
+
+Die 104 % oben stammen von automatischen Stationen, deren Neuschnee das SLF selbst rechnet (SNOWPACK), nicht misst. In tieferen Lagen zeigt Powder also zu wenig, besonders nahe 0 °C. Ein Zuschlag je nach Temperatur, an einem Winter angepasst und am anderen geprüft, senkte den mittleren Fehler je Tag nur von 1,27 auf 1,26 cm und von 1,19 auf 1,17 cm und hob die Summe über 2000 m auf bis zu 113 %. Darum bleibt die Formel.
+
 ## Farbige Karte und Veröffentlichung
-`.github/workflows/karten.yml` läuft viermal am Tag und bei jedem Push auf `main`: App zusammenstellen, Karten rechnen, beides auf GitHub Pages veröffentlichen. Die Karten liegen nur in der veröffentlichten App unter `karten/`, nicht im Git.
+`.github/workflows/karten.yml` läuft alle zwei Stunden (bis 31.12.2026 viermal am Tag; GitHub ließ dabei etwa jeden vierten Start aus und kam 1,5 bis 5,5 Stunden zu spät) und bei jedem Push auf `main`: App zusammenstellen, Karten rechnen, beides auf GitHub Pages veröffentlichen. Die Karten liegen nur in der veröffentlichten App unter `karten/`, nicht im Git.
 - Modelle: ICON-D2 (2 km) für Gefallenes und die ersten 48 Stunden, dann ICON-EU (7 km) bis 5 Tage, dann ICON (13 km). Schneedichte wie bei den Zahlen.
 - Umrechnung auf die echte Geländehöhe (`tools/hoehe.gz`, rund 1 km): Temperatur um 0,65 °C je 100 m verschoben, daraus Schneeanteil und Dichte neu. Vergleich mit 60 SLF-Stationen, 22. bis 28.12.2026, ICON-EU: Summe 104 % statt 92 % der Messwerte; Stationen unter 2000 m Korrelation 0,72 statt 0,38; Stationen über 300 m höher als das Modell 84 % statt 61 %. Der mittlere Fehler je Tag blieb fast gleich (2,4 cm). Eine Woche, nur Schweiz.
 - Der DWD hält nur etwa einen Tag vor. „Gefallen“ wird darum seit dem 28.12.2026 in 3-Stunden-Stücken gesammelt; jeder Lauf übernimmt sie aus der laufenden App. Ist sie nicht erreichbar, bricht der Lauf ab, statt das Gesammelte zu verlieren.
 - Fällt der DWD aus, bleiben die alten Karten; neu Gesammeltes wird trotzdem gesichert. Nach 14 Stunden zeigt die App sie nicht mehr an und sagt das.
+- `tools/pruefbuild.js` bricht den Lauf ab, wenn sich eine Datei der App geändert hat, die Build-Nummer aber nicht: sonst behielten alle Geräte die alte Fassung. Bis `node tools/bauen.js` nachgeholt ist, stehen auch die Karten still, also nach jedem Push den Lauf ansehen.
 - GitHub schaltet Zeitpläne nach 60 Tagen ohne Änderung im Projekt ab; dann unter „Actions“ wieder einschalten.
 
 ## Gemessene Schneehöhe („Schnee liegt“)
-`tools/stationen.js` läuft im selben Ablauf nach den Karten und schreibt `karten/stationen.json`. Quellen (alle CC BY 4.0): Land Tirol, SLF, GeoSphere Austria, DWD.
+`tools/stationen.js` läuft im selben Ablauf nach den Karten und schreibt `karten/stationen.json`. Quellen (alle CC BY 4.0): Land Tirol, Land Salzburg (seit 31.12.2026, nur Stationen mit Betreiber „LWD Salzburg“, die anderen sind laut Impressum nicht frei), SLF, GeoSphere Austria, DWD.
 - Je Gebiet gilt die nächste Station: höchstens 12 km entfernt, mindestens mittlere Höhe des Gebiets minus 50 m, höchstens 200 m über dem Berg. Nichts wird umgerechnet. Am 29.12.2026 traf das für 15 der 20 Startgebiete zu, für 389 von 871 insgesamt.
 - Abgeblasene oder defekte Stationen fallen weg: weniger als ein Viertel oder mehr als das Dreifache des mittleren Werts von mindestens vier Nachbarn (25 km, 350 m Höhe), wenn dort 30 cm oder mehr liegen. Am 29.12.2026 lagen 7 von 355 vergleichbaren Stationen unter einem Viertel (dabei genügten drei Nachbarn).
+- Stehen zwei Stationen am selben Ort (1 km, 100 m Höhe) und meldet eine mehr als doppelt so viel wie die andere, gilt keine. Am 31.12.2026 traf das 2 von 6 solchen Paaren.
 - Werte gelten 24 Stunden, DWD-Tageswerte 84 Stunden (sie erscheinen erst zwei Tage später). Fällt eine Quelle aus, gelten ihre letzten Werte so lange weiter; die Karten hängen nicht davon ab.
 
 ## Lawinengefahr
@@ -33,12 +46,12 @@ Im Gebiet steht die amtliche Stufe, nichts davon ist gerechnet. Grundsatz: liebe
 - `server/lawinen.mjs`: Der Dienst holt die Berichte alle 30 Minuten (nach Fehler oder bis 3 Stunden nach Ablauf alle 5) und gibt sie unter `/api/lawinen` verkleinert weiter. Nur Tirol, Salzburg und Schweiz (alle CC BY 4.0). Bayern verlangt eine Einwilligung, für Vorarlberg war keine Lizenz zu finden: dort nur der Link.
 - `lawinen.js`: Auswahl und Anzeige. Keine Stufe, wenn der Bericht abgelaufen ist, der Dienst die Quelle seit 3 Stunden nicht erreicht hat, die App seit 1 Stunde nichts Neues bekam oder etwas im Bericht unbekannt ist. Nichts wird im Gerät gespeichert.
 - Übersicht: je Gebiet die höchste Stufe am Ort (`Lawinen.kurz`), eine höhere im Umkreis getrennt als „nahe“, „+“ bei einer Nachbarregion ohne bekannte Stufe, „–“ ohne Angabe. Der Satz oben nennt sie ab Stufe 3 mit „jetzt“, nie neben einem einzelnen späteren Tag; ab Stufe 4 auch für andere Orte. Abgelaufenes verschwindet binnen einer Minute.
-- Karte: Umschalter „Schnee | Lawinen“ (`lawinenkarte.js`). Gefärbt sind die amtlichen Warnregionen mit ihrer höchsten Stufe über alle Höhen und Tageszeiten, grau heißt „keine Angabe“. Immer „jetzt“, bewusst kein „Morgen“: Um 17 Uhr wird der Bericht für morgen zum gültigen. Nach 3 Stunden Pause steht die Karte wieder auf Schnee. Die Grenzen (`warnflaechen.json`, 22 KB gepackt, auf gut 100 m vereinfacht) lädt sie erst beim Umschalten.
+- Karte: Umschalter „Schnee | Lawinen“ (`lawinenkarte.js`). Gefärbt sind die amtlichen Warnregionen mit ihrer höchsten Stufe über alle Höhen und Tageszeiten, grau heißt „keine Angabe“. Immer „jetzt“, bewusst kein „Morgen“: Um 17 Uhr wird der Bericht für morgen zum gültigen. Nach 3 Stunden Pause steht die Karte wieder auf Schnee. Die Grenzen (`warnflaechen.json`, 22 KB gepackt, auf gut 100 m vereinfacht) lädt sie erst beim Umschalten. Für Tastatur und Vorlesefunktion gibt es statt 229 einzelner Flächen eine Auswahlliste (`law-wahl`), sichtbar nur mit Fokus.
 - `warnregionen.js` und `warnflaechen.json` erzeugt `node tools/warnregionen.js` aus den EAWS-Grenzen (CC0). Vor jedem Winter neu erzeugen, die Grenzen ändern sich. Oben steht immer der ganze Bericht der Region am Ort. Gilt im Umkreis von 3 km irgendwo eine höhere Stufe, steht sie mit Namen darunter; sie ersetzt die eigene nie, sonst ginge auf anderer Höhe oder zu anderer Tageszeit eine Stufe verloren. Nachbarn, deren Stufe fehlt oder nicht gezeigt werden darf, werden genannt.
 - Die europäische Skala wird überarbeitet (geplant ab Winter 2027/28): dann Namen und Farben prüfen.
 
 ## Testen
-`npm test` (Rechentests und Abläufe in WebKit mit aufgezeichneten Werten, ohne Netz).
+`npm test` (Rechentests und Abläufe in WebKit mit aufgezeichneten Werten, ohne Netz). Schneller in Teilen nebeneinander: `TEIL=1/3 PORT=8901 node tests/app.test.js`, dazu 2/3 und 3/3 mit eigenem `PORT`.
 
 ## Quellen
 - Wetterdaten: Open-Meteo.com (CC BY 4.0)
