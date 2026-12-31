@@ -1,4 +1,4 @@
-/* flaeche.js – farbige Schneefläche der Karte. Die Bilder rechnet tools/karten.js bei GitHub viermal am Tag;
+/* flaeche.js – farbige Schneefläche der Karte. Die Bilder rechnet tools/karten.js bei GitHub mehrmals am Tag;
    Rot = Schnee, Grün = Regen, je Bildpunkt Wurzel × 12. Gefärbt wird hier, damit ein Tipp die Zentimeter zeigen kann. */
 (function (w) {
   'use strict';

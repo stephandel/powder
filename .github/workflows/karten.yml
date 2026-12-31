@@ -1,9 +1,10 @@
-# Rechnet viermal am Tag die Schneekarten aus den offenen Daten des DWD und veröffentlicht sie zusammen mit der App.
+# Rechnet alle zwei Stunden die Schneekarten aus den offenen Daten des DWD und veröffentlicht sie zusammen mit der App.
+# So oft, weil GitHub Starts auslässt und bis zu 5,5 Stunden verspätet (gemessen 29. bis 31.12.2026, damals viermal am Tag). Ein Lauf dauert gut eine Minute.
 # Läuft auch bei jedem Push auf main. GitHub schaltet Zeitpläne nach 60 Tagen ohne Änderung im Projekt ab.
 name: Karten und Veröffentlichung
 on:
   schedule:
-    - cron: '23 5,11,17,23 * * *'
+    - cron: '23 */2 * * *'
   push:
     branches: [main]
   workflow_dispatch:
@@ -29,6 +30,8 @@ jobs:
         run: |
           mkdir _site
           git ls-files -z | grep -zvE '^(\.github|tests|tools|entwuerfe|server)/|^(\.gitignore|package\.json|README\.md|FEATURES\.md|PLAN-.*\.md)$' | xargs -0 cp --parents -t _site
+      - name: Build-Nummer prüfen
+        run: node tools/pruefbuild.js _site https://stephandel.github.io/powder/
       - name: Karten rechnen
         run: |
           node --version

@@ -3,6 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "description": "Powder – Neuschnee im Überblick",
-  "scripts": { "bauen": "node tools/bauen.js", "test": "node --test tests/schnee.test.js tests/karten.test.js tests/stationen.test.js tests/lawinen.test.mjs && node tests/app.test.js" },
+  "scripts": { "bauen": "node tools/bauen.js", "test": "node --test tests/schnee.test.js tests/karten.test.js tests/stationen.test.js tests/build.test.js tests/lawinen.test.mjs && node tests/app.test.js" },
   "devDependencies": { "playwright": "1.64.1" }
 }
