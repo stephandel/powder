@@ -5,6 +5,7 @@
 const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib');
 const STD = 3600, WEIT = 12, FRISCH = 24 * STD, FRISCH_DWD = 84 * STD;   // km; der DWD liefert Tageswerte erst am übernächsten Tag
 const TIROL = 'https://lawine.tirol.gv.at/data/produkte/ogd.geojson', SLF = 'https://measurement-api.slf.ch/public/api/';
+const SALZBURG = 'https://lawinen.at/smet/sbg/stations_sbg.geojson';
 const GEO = 'https://dataset.api.hub.geosphere.at/v1/station/current/tawes-v1-10min', DWD = 'https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/recent/';
 
 async function holen(url) {
@@ -40,6 +41,11 @@ async function geosphere(hol) {
     return o && i >= 0 ? { name: schoen(o.name), lat: o.lat, lon: o.lon, hoehe: o.altitude, cm: hoehe(d[i]), zeit: sek(j.timestamps[i]) } : null;
   }).filter(Boolean);
 }
+// Frei sind nur die eigenen Stationen des Landes (Impressum lawine.salzburg.at); in der Datei stehen auch die anderer Betreiber
+async function salzburg(hol) {
+  const l = (await json(SALZBURG, hol)).features.filter((f) => f.properties.operator === 'LWD Salzburg'); if (!l.length) throw new Error('Salzburg: keine eigene Station erkannt');
+  return l.map((f) => { const p = f.properties, c = f.geometry.coordinates; return { name: p.name, lat: c[1], lon: c[0], hoehe: c[2], cm: typeof p.HS === 'number' ? hoehe(p.HS * 100) : null, zeit: sek(p.date) }; });   // Schneehöhe in Metern
+}
 const schoen = (s) => s.toLowerCase().replace(/(^|[\s/.\-(])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());   // GeoSphere schreibt alles groß
 function entpacken(b, muster) {   // eine Datei aus einem ZIP
   let e = b.length - 22; while (e >= 0 && b.readUInt32LE(e) !== 0x06054b50) e--; if (e < 0) throw new Error('kein ZIP');
@@ -67,14 +73,16 @@ async function dwd(hol, gebiete, jetzt) {   // je Station eine Datei: nur die ho
   }));
   if (kaputt && !aus.length) throw new Error('DWD: keine Station lesbar'); return aus;
 }
-const QUELLEN = { tirol, slf, geosphere, dwd };
+const QUELLEN = { tirol, salzburg, slf, geosphere, dwd };
 
 // ---------- Zuordnung ----------
 const km = (a, b) => Math.hypot((a.lat - b.lat) * 111.2, (a.lon - b.lon) * 111.32 * Math.cos((a.lat + b.lat) / 2 * Math.PI / 180));
 // Höchstens 12 km entfernt und in der oberen Hälfte des Gebiets: eine Talstation sagt nichts über die Piste
 const passt = (g, s) => s.hoehe >= (g.tal + g.berg) / 2 - 50 && s.hoehe <= g.berg + 200 && km(g, s) <= WEIT;
 // Abgeblasene oder defekte Stationen: ringsum liegt Schnee, nur hier fast nichts (oder ein Vielfaches). Braucht vier Nachbarn auf ähnlicher Höhe.
+// Stehen zwei am selben Ort und die eine meldet mehr als doppelt so viel wie die andere, gilt keine: welche stimmt, ist nicht zu sehen (Wildkogel, 31.12.2026: 167 und 60 cm).
 function auffaellig(s, alle) {
+  if (alle.some((x) => x !== s && Math.abs(x.hoehe - s.hoehe) <= 100 && km(x, s) <= 1 && Math.max(x.cm, s.cm) >= 30 && Math.max(x.cm, s.cm) > 2 * Math.min(x.cm, s.cm))) return true;
   const v = alle.filter((x) => x !== s && Math.abs(x.hoehe - s.hoehe) < 350 && km(x, s) < 25).map((x) => x.cm).sort((a, b) => a - b), m = v[v.length >> 1];
   return v.length >= 4 && m >= 30 && (s.cm < m / 4 || s.cm > m * 3);
 }
