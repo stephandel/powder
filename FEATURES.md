@@ -6,3 +6,4 @@
 4. Weitere Prüfwochen für die Schneedichte: erledigt am 31.12.2026, zwei Winter, Ergebnis im README. In Tallagen zeigt die App etwa ein Viertel zu wenig; ein Zuschlag nach Temperatur half kaum. Offen wäre ein Versuch mit der Niederschlagsmenge statt des Modellschnees.
 5. Geöffnete Lifte, Webcams, Lawinenlage: nur mit geklärten Rechten.
 6. Lawinenkarte, Funde der Fable-Prüfung vom 30.12.2026 (Vorlesefunktion, Legende bei wenig Höhe, Sperre gegen vergessene Build-Nummer): erledigt am 31.12.2026.
+7. Klein, aus der Fable-Prüfung vom 31.12.2026: Salzburger Stationsnamen kommen ohne Umlaute („Schmittenhoehe“). Bei 320 × 568 und dreifacher Schrift verdeckt die Legende „Alle zeigen“ noch um 13 Punkte. Läuft ein Lawinenbericht bei offenem Fenster ab, sagt die Vorlesefunktion das nicht an.

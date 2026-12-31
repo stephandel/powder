@@ -143,9 +143,9 @@
     if (vorher !== kartenArt) { if (law) Flaeche.aus(); karte.invalidateSize({ pan: false }); }
     LawinenKarte.zeigen(karte, law, function (t) { $('karte-hinweis').textContent = t; $('karte-hinweis').hidden = !t; });
   }
-  function einpassen(liste) {
+  function einpassen(liste) {   // unten auch Platz für die Namen unter den Marken, außer die Karte ist dafür zu niedrig
     if (!karte || !liste.length) return;
-    karte.fitBounds(L.latLngBounds(liste.map(function (g) { return [g.lat, g.lon]; })), { paddingTopLeft: [30, 40], paddingBottomRight: [30, $('karte').clientHeight - $(lawAn() ? 'legende-law' : 'legende').offsetTop + 26], maxZoom: 11, animate: false });
+    karte.fitBounds(L.latLngBounds(liste.map(function (g) { return [g.lat, g.lon]; })), { paddingTopLeft: [30, 40], paddingBottomRight: [30, $('karte').clientHeight - $(lawAn() ? 'legende-law' : 'legende').offsetTop + ($('karte').clientHeight > 300 ? 42 : 26)], maxZoom: 11, animate: false });
   }
   function lawAn() { return kartenArt === 'lawinen'; }
   function lawRang(k) { return k.stufe + (k.nah || 0) / 10 + (k.plus ? .01 : 0); }   // bei gleicher Stufe führt, wer im Umkreis mehr hat

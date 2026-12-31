@@ -44,6 +44,6 @@ def zeile(n,L):
 zeile('alle',D)
 for w in W: zeile(w,[x for x in D if x[0]==w])
 for mo in('12','01','02','03'): zeile('Monat '+mo,[x for x in D if x[3]==mo])
-for a,b in((1200,1500),(1500,1800),(1800,2200),(2200,3000)): zeile(f'{a}-{b} m',[x for x in D if a<=x[2]<b])
+for a,b in((1200,1500),(1500,1800),(1800,2200),(2200,3000),(2000,3000)): zeile(f'{a}-{b} m',[x for x in D if a<=x[2]<b])
 zeile('Tage >=10 gemessen',[x for x in D if x[5]>=10]); zeile('Tage Powder >=10',[x for x in D if x[7]>=10])
 for a,b in((-40,-10),(-10,-6),(-6,-3),(-3,0),(0,9)): zeile(f'Mittel {a}..{b} C',[x for x in D if a<=x[8]<b])

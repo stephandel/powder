@@ -80,14 +80,15 @@ const km = (a, b) => Math.hypot((a.lat - b.lat) * 111.2, (a.lon - b.lon) * 111.3
 // Höchstens 12 km entfernt und in der oberen Hälfte des Gebiets: eine Talstation sagt nichts über die Piste
 const passt = (g, s) => s.hoehe >= (g.tal + g.berg) / 2 - 50 && s.hoehe <= g.berg + 200 && km(g, s) <= WEIT;
 // Abgeblasene oder defekte Stationen: ringsum liegt Schnee, nur hier fast nichts (oder ein Vielfaches). Braucht vier Nachbarn auf ähnlicher Höhe.
-// Stehen zwei am selben Ort und die eine meldet mehr als doppelt so viel wie die andere, gilt keine: welche stimmt, ist nicht zu sehen (Wildkogel, 31.12.2026: 167 und 60 cm).
 function auffaellig(s, alle) {
-  if (alle.some((x) => x !== s && Math.abs(x.hoehe - s.hoehe) <= 100 && km(x, s) <= 1 && Math.max(x.cm, s.cm) >= 30 && Math.max(x.cm, s.cm) > 2 * Math.min(x.cm, s.cm))) return true;
   const v = alle.filter((x) => x !== s && Math.abs(x.hoehe - s.hoehe) < 350 && km(x, s) < 25).map((x) => x.cm).sort((a, b) => a - b), m = v[v.length >> 1];
   return v.length >= 4 && m >= 30 && (s.cm < m / 4 || s.cm > m * 3);
 }
+// Zwei am selben Ort, und die eine meldet mehr als doppelt so viel wie die andere: keine gilt, welche stimmt, ist nicht zu sehen (Wildkogel, 31.12.2026: 167 und 60 cm).
+// Erst nach auffaellig(), sonst risse eine defekte ihren guten Zwilling mit; Werte mit über 12 Stunden Abstand sind nicht vergleichbar.
+const widerspruch = (s, alle) => alle.some((x) => x !== s && Math.abs(x.hoehe - s.hoehe) <= 100 && km(x, s) <= 1 && Math.abs(x.zeit - s.zeit) <= 12 * STD && Math.max(x.cm, s.cm) >= 30 && Math.max(x.cm, s.cm) > 2 * Math.min(x.cm, s.cm));
 function zuordnen(gebiete, stationen, jetzt) {
-  const frisch = stationen.filter((s) => s.name && s.cm !== null && [s.lat, s.lon, s.hoehe, s.zeit].every(Number.isFinite) && s.zeit <= jetzt + STD && jetzt < s.zeit + (s.tag ? FRISCH_DWD : FRISCH)), gut = frisch.filter((s) => !auffaellig(s, frisch)), aus = {};
+  const frisch = stationen.filter((s) => s.name && s.cm !== null && [s.lat, s.lon, s.hoehe, s.zeit].every(Number.isFinite) && s.zeit <= jetzt + STD && jetzt < s.zeit + (s.tag ? FRISCH_DWD : FRISCH)), heil = frisch.filter((s) => !auffaellig(s, frisch)), gut = heil.filter((s) => !widerspruch(s, heil)), aus = {};
   for (const g of gebiete) {
     let b = null, weit = Infinity; for (const s of gut) if (passt(g, s)) { const d = km(g, s); if (d < weit) { b = s; weit = d; } }
     if (b) aus[g.id] = { name: b.name, hoehe: Math.round(b.hoehe), km: Math.round(weit), cm: b.cm, zeit: b.zeit, bis: b.zeit + (b.tag ? FRISCH_DWD : FRISCH), quelle: b.quelle, ...(b.tag ? { tag: true } : {}) };

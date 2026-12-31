@@ -10,7 +10,7 @@ async function pruefen(ordner, adresse, hol = holen) {
   if (!neu || !liste.length) return 'Build-Nummer oder Dateiliste in sw.js nicht gefunden'; if (v !== neu) return 'sw.js hat Build ' + neu + ', version.js ' + v;
   const frisch = '?t=' + Date.now(); let alt, anders;
   try {
-    const b = await hol(adresse + 'sw.js' + frisch); if (!b) return ''; alt = build(b.toString()); if (alt < neu) return ''; if (alt > neu) return 'Online ist schon Build ' + alt + ', hier Build ' + neu;
+    const b = await hol(adresse + 'sw.js' + frisch); if (!b) return ''; alt = build(b.toString()); if (!alt) throw new Error('sw.js online ohne Build-Nummer'); if (alt < neu) return ''; if (alt > neu) return 'Online ist schon Build ' + alt + ', hier Build ' + neu;
     anders = (await Promise.all([...new Set(['sw.js', ...liste.map((d) => d === './' ? 'index.html' : d)])].map(async (d) => { const x = await hol(adresse + d + frisch); return x && x.equals(datei(d)) ? '' : d; }))).filter(Boolean);
   } catch (e) { console.log('::warning::Build-Nummer nicht geprüft: ' + e.message); return ''; }
   return anders.length ? 'Geändert, aber noch Build ' + neu + ': ' + anders.join(', ') + '. Erst „node tools/bauen.js“ ausführen' : '';

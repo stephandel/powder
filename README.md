@@ -22,8 +22,9 @@ Zweiter Vergleich am 31.12.2026, breiter und mit echten Handmessungen (`python3 
 | 1500 bis 1800 m | 73 % | 46 % |
 | 1800 bis 2200 m | 84 % | 49 % |
 | über 2200 m (nur 531 Tage) | 113 % | 59 % |
+| ab 2000 m (5 Orte, 1324 Tage) | 102 % | 57 % |
 
-Die 104 % oben stammen von automatischen Stationen, deren Neuschnee das SLF selbst rechnet (SNOWPACK), nicht misst. In tieferen Lagen zeigt Powder also zu wenig, besonders nahe 0 °C. Ein Zuschlag je nach Temperatur, an einem Winter angepasst und am anderen geprüft, senkte den mittleren Fehler je Tag nur von 1,27 auf 1,26 cm und von 1,19 auf 1,17 cm und hob die Summe über 2000 m auf bis zu 113 %. Darum bleibt die Formel.
+Die 104 % oben stammen von automatischen Stationen, deren Neuschnee das SLF selbst rechnet (SNOWPACK), nicht misst. In tieferen Lagen zeigt Powder also zu wenig, besonders nahe 0 °C. Ein Zuschlag je nach Temperatur (einmaliger Versuch, nicht im Skript), an einem Winter angepasst und am anderen geprüft, senkte den mittleren Fehler je Tag nur von 1,27 auf 1,26 cm und von 1,19 auf 1,17 cm und hob die Summe über 2000 m auf bis zu 113 %. Darum bleibt die Formel.
 
 ## Farbige Karte und Veröffentlichung
 `.github/workflows/karten.yml` läuft alle zwei Stunden (bis 31.12.2026 viermal am Tag; GitHub ließ dabei etwa jeden vierten Start aus und kam 1,5 bis 5,5 Stunden zu spät) und bei jedem Push auf `main`: App zusammenstellen, Karten rechnen, beides auf GitHub Pages veröffentlichen. Die Karten liegen nur in der veröffentlichten App unter `karten/`, nicht im Git.
@@ -31,7 +32,7 @@ Die 104 % oben stammen von automatischen Stationen, deren Neuschnee das SLF selb
 - Umrechnung auf die echte Geländehöhe (`tools/hoehe.gz`, rund 1 km): Temperatur um 0,65 °C je 100 m verschoben, daraus Schneeanteil und Dichte neu. Vergleich mit 60 SLF-Stationen, 22. bis 28.12.2026, ICON-EU: Summe 104 % statt 92 % der Messwerte; Stationen unter 2000 m Korrelation 0,72 statt 0,38; Stationen über 300 m höher als das Modell 84 % statt 61 %. Der mittlere Fehler je Tag blieb fast gleich (2,4 cm). Eine Woche, nur Schweiz.
 - Der DWD hält nur etwa einen Tag vor. „Gefallen“ wird darum seit dem 28.12.2026 in 3-Stunden-Stücken gesammelt; jeder Lauf übernimmt sie aus der laufenden App. Ist sie nicht erreichbar, bricht der Lauf ab, statt das Gesammelte zu verlieren.
 - Fällt der DWD aus, bleiben die alten Karten; neu Gesammeltes wird trotzdem gesichert. Nach 14 Stunden zeigt die App sie nicht mehr an und sagt das.
-- `tools/pruefbuild.js` bricht den Lauf ab, wenn sich eine Datei der App geändert hat, die Build-Nummer aber nicht: sonst behielten alle Geräte die alte Fassung. Bis `node tools/bauen.js` nachgeholt ist, stehen auch die Karten still, also nach jedem Push den Lauf ansehen.
+- `tools/pruefbuild.js` bricht den Lauf ab, wenn sich eine Datei der App geändert hat, die Build-Nummer aber nicht: sonst behielten alle Geräte die alte Fassung. Bis `node tools/bauen.js` nachgeholt ist, stehen auch die Karten still, nach etwa einem Tag fehlen Stücke für „Gefallen“; also nach jedem Push den Lauf ansehen.
 - GitHub schaltet Zeitpläne nach 60 Tagen ohne Änderung im Projekt ab; dann unter „Actions“ wieder einschalten.
 
 ## Gemessene Schneehöhe („Schnee liegt“)

@@ -22,6 +22,8 @@ test('Abgeblasene Station: die nächste gilt, ringsum wenig Schnee ist aber kein
 test('Zwei Stationen am selben Ort widersprechen sich: keine von beiden, die nächste gilt', () => {
   const zwei = (a, b, o) => cm(st({ cm: a }), st({ lat: 47.013, cm: b, ...o }), st({ lat: 47.06, cm: 90 }));
   assert.equal(zwei(167, 60), 90); assert.equal(zwei(60, 167), 90); assert.equal(zwei(100, 60), 100, 'kleiner Unterschied'); assert.equal(zwei(5, 20), 5, 'wenig Schnee');
+  assert.equal(zwei(167, 60, { zeit: J - 80 * 3600, tag: true }), 167, 'alter Tageswert hebelt die frische Station nicht aus');
+  assert.equal(cm(st({ cm: 80 }), st({ lat: 47.013, cm: 2 }), ...[70, 75, 80, 90].map((c, i) => st({ lat: 47.05 + i / 100, cm: c }))), 80, 'defekter Zwilling fällt allein weg');
   assert.equal(zwei(167, 60, { lat: 47.03 }), 167, 'nicht derselbe Ort'); assert.equal(zwei(167, 60, { hoehe: 2250 }), 167, 'andere Höhe');
 });
 // ---------- Quellen mit nachgestellten Antworten ----------

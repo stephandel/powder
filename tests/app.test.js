@@ -178,6 +178,10 @@ async function einTest(name, f, opt, init) {
     await p.$eval('.law-flaeche[data-region="AT-07-15"]', (e) => e.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: 420 }))); await p.clock.runFor(400); assert.match(await p.textContent('.leaflet-popup-content'), /3Erheblich/);
     await p.clock.runFor(480e3); assert.equal((await p.$$('.law-flaeche[data-law]')).length, 0); const x = await p.textContent('.leaflet-popup-content'); assert.doesNotMatch(x, /Erheblich/); assert.match(x, /^Tuxer Alpen West.*nicht, dass keine Gefahr besteht/);
   });
+  for (const h of [700, 760, 874]) await test('Karte: Legende schneidet keine Namen an, Höhe ' + h, async (p) => {
+    await fertig(p); for (const art of ['schnee', 'lawinen']) { await p.tap('[data-karte=' + art + ']'); await p.tap('#karte-alle'); await p.waitForTimeout(200);
+      const u = await p.evaluate(() => { const o = [...document.querySelectorAll('.legende')].find((l) => l.offsetHeight).getBoundingClientRect().top; return [...document.querySelectorAll('.marke-name')].filter((n) => n.getBoundingClientRect().bottom > o).map((n) => n.textContent); }); assert.deepEqual(u, [], art); }
+  }, { viewport: { width: 402, height: h } });
   await test('Lawinenkarte: Region ohne Tippen wählen, Bericht bekommt den Fokus, Escape führt zurück', async (p, st) => {
     await ueberall(p, st, 2, { 'AT-07-15': 3 }); await fertig(p); assert.equal(await p.isVisible('#law-wahl'), false, 'auf der Schneekarte'); await lawKarte(p);
     assert.ok(await p.$eval('#law-wahl', (e) => e.offsetWidth <= 1 && e.offsetHeight <= 1), 'stört ohne Fokus'); assert.equal((await p.$$('#law-region option')).length, (await p.$$('.law-flaeche')).length); assert.deepEqual(await p.$$eval('#law-region optgroup', (l) => l.map((o) => o.label)), ['Tirol', 'Salzburg', 'Vorarlberg', 'Schweiz', 'Bayern']);
