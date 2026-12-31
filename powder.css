@@ -86,7 +86,14 @@ body[data-reiter="karte"][data-kartenart="lawinen"] :is(.steuer-art, .steuer-tag
 .legende[hidden] { display: none; } .legende { position: absolute; z-index: 500; inset-block-end: calc(var(--quellen, 30px) + 6px); inset-inline: var(--s2); max-inline-size: 480px; padding: 4px; border-radius: 10px; background: var(--leiste-bg); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .legende div { display: flex; align-items: center; gap: 1px; } .legende div + div { margin-block-start: 2px; }
 .legende span { flex: 1; min-inline-size: 0; padding: 1px 0; text-align: center; background: var(--f); color: var(--ft); }
-.legende b { flex: none; padding-inline: 2px 5px; font-weight: 600; }
+.legende b { flex: none; padding-inline: 2px 5px; font-weight: 600; } .legende i { font-style: normal; }
+/* Wenig Kartenhöhe (Querformat, große Schrift): Legende der Lawinenkarte in einer Zeile, sonst verdeckt sie „Alle zeigen“ */
+.karte-huelle { container: karte / size; }
+@container karte (max-height: 240px) { .legende i { display: none; } #legende-law { display: flex; gap: 6px; padding: 2px; inset-block-end: calc(var(--quellen, 30px) + 2px); } #legende-law div { flex: 1 1 60%; margin: 0; } #legende-law div:first-child { flex-basis: 40%; } }
+/* Warnregion ohne Tippen auf die Karte wählen: für Tastatur und Vorlesefunktion, sichtbar nur mit Fokus */
+.law-wahl { position: absolute; z-index: 600; inset-block-end: calc(var(--quellen, 30px) + 6px); inset-inline: var(--s2); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); padding: var(--s2) var(--s3); border-radius: var(--r-button); background: var(--bg-2); font-size: var(--fs-footnote); }
+.law-wahl:not(:focus-within) { inset-inline-end: auto; inline-size: 1px; block-size: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+.law-wahl select { flex: 1 1 8em; min-inline-size: 0; appearance: none; -webkit-appearance: none; } .law-wahl :is(select, button) { font: inherit; font-weight: 600; min-block-size: var(--tap); padding-inline: var(--s2); border: 0; border-radius: var(--r-button); background: var(--fuellung); color: var(--akzent); }
 .karte-hinweis { flex: 0 1 auto; margin: 0; padding: var(--s2) var(--s3); border-radius: var(--r-button); font-size: var(--fs-footnote); line-height: 1.3; background: var(--leiste-bg); }
 .leaflet-schnee-pane { mix-blend-mode: multiply; } .leaflet-schnee-pane.nah { mix-blend-mode: normal; opacity: .55; }
 .leaflet-relief-pane { background: none; }

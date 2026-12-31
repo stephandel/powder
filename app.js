@@ -131,6 +131,7 @@
     kacheln.on('tileload', function () { $('karte-offline').hidden = true; });
     Flaeche.bauen(karte, kacheln); schicht = L.layerGroup().addTo(karte);
     karte.on('zoomend', markenZeigen);
+    karte.on('popupopen', function (e) { var x = e.popup.getElement().querySelector('.leaflet-popup-close-button'); if (x) x.setAttribute('aria-label', 'Schließen'); });
     karte.on('click', function (e) { Flaeche.tipp(e.latlng); });
     if (window.ResizeObserver) { var qu = karte.attributionControl.getContainer(); new ResizeObserver(function () { if (qu.offsetHeight) $('karte').parentNode.style.setProperty('--quellen', qu.offsetHeight + 'px'); }).observe(qu); }   // die Legende steht immer über den Quellenangaben
     if (window.ResizeObserver) new ResizeObserver(function () { if (reiter === 'karte') karte.invalidateSize({ pan: false }); }).observe($('karte'));
@@ -172,8 +173,8 @@
     });
   }
 
-  // ---------- Gemessene Schneehöhe (tools/stationen.js, viermal am Tag) ----------
-  var messung = null, messZeit = 0, MESSNETZ = { tirol: 'Land Tirol', slf: 'SLF', geosphere: 'GeoSphere Austria', dwd: 'Deutscher Wetterdienst' };
+  // ---------- Gemessene Schneehöhe (tools/stationen.js, mehrmals am Tag) ----------
+  var messung = null, messZeit = 0, MESSNETZ = { tirol: 'Land Tirol', salzburg: 'Land Salzburg, Lawinenwarndienst Salzburg', slf: 'SLF', geosphere: 'GeoSphere Austria', dwd: 'Deutscher Wetterdienst' };
   function messungHolen() {   // erst wenn ein Gebiet offen ist, höchstens alle 10 Minuten
     if (Date.now() - messZeit < 600e3) return; messZeit = Date.now();
     fetch('karten/stationen.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { if (!j || !j.gebiete || typeof j.gebiete !== 'object') throw 0; messung = j; })

@@ -39,9 +39,9 @@ async function seite(opt = {}, init) {
 const warte = (p, f, a) => p.waitForFunction(f, a, { timeout: 8000, polling: 50 });
 const fertig = (p) => warte(p, () => /^Stand \d\d:\d\d$/.test(document.getElementById('stand').textContent));
 // Bis zu 5 Tests laufen nebeneinander (eigene Browser-Kontexte); allein = true wartet, bis alle anderen fertig sind
-const laufend = new Set();
+const laufend = new Set(), [TEIL, TEILE] = (process.env.TEIL || '1/1').split('/').map(Number); let lfd = 0;   // TEIL=2/3: nur jeder dritte Test, mit eigenem PORT nebeneinander
 async function test(name, f, opt, init, allein) {
-  if (process.argv[2] && !name.includes(process.argv[2])) return;
+  if (process.argv[2] && !name.includes(process.argv[2])) return; if (lfd++ % TEILE !== TEIL - 1) return;
   while (laufend.size >= (allein ? 1 : 5)) await Promise.race(laufend);
   const l = einTest(name, f, opt, init).finally(() => laufend.delete(l)); laufend.add(l);
 }
@@ -178,6 +178,20 @@ async function einTest(name, f, opt, init) {
     await p.$eval('.law-flaeche[data-region="AT-07-15"]', (e) => e.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: 420 }))); await p.clock.runFor(400); assert.match(await p.textContent('.leaflet-popup-content'), /3Erheblich/);
     await p.clock.runFor(480e3); assert.equal((await p.$$('.law-flaeche[data-law]')).length, 0); const x = await p.textContent('.leaflet-popup-content'); assert.doesNotMatch(x, /Erheblich/); assert.match(x, /^Tuxer Alpen West.*nicht, dass keine Gefahr besteht/);
   });
+  await test('Lawinenkarte: Region ohne Tippen wählen, Bericht bekommt den Fokus, Escape führt zurück', async (p, st) => {
+    await ueberall(p, st, 2, { 'AT-07-15': 3 }); await fertig(p); assert.equal(await p.isVisible('#law-wahl'), false, 'auf der Schneekarte'); await lawKarte(p);
+    assert.ok(await p.$eval('#law-wahl', (e) => e.offsetWidth <= 1 && e.offsetHeight <= 1), 'stört ohne Fokus'); assert.equal((await p.$$('#law-region option')).length, (await p.$$('.law-flaeche')).length); assert.deepEqual(await p.$$eval('#law-region optgroup', (l) => l.map((o) => o.label)), ['Tirol', 'Salzburg', 'Vorarlberg', 'Schweiz', 'Bayern']);
+    await p.focus('#law-region'); assert.ok(await p.$eval('#law-wahl', (e) => e.offsetHeight >= 44 && e.getBoundingClientRect().right <= innerWidth && [...e.querySelectorAll('select, button')].every((x) => x.offsetHeight >= 44)), 'mit Fokus sichtbar');
+    await p.selectOption('#law-region', 'AT-07-15'); await p.focus('#law-wahl button'); await p.keyboard.press('Enter'); await p.clock.runFor(400);
+    const f = await p.evaluate(() => { const e = document.activeElement; return [e.className.includes('law-popup'), e.getAttribute('role'), e.getAttribute('aria-label'), e.textContent, e.querySelector('.leaflet-popup-close-button').getAttribute('aria-label')]; }); assert.deepEqual(f.slice(0, 3), [true, 'dialog', 'Lawinenbericht Tuxer Alpen West']); assert.match(f[3], /^Tuxer Alpen West3Erheblich.*Gilt bis heute/); assert.equal(f[4], 'Schließen');
+    await p.keyboard.press('Escape'); await p.clock.runFor(400); assert.equal((await p.$$('.leaflet-popup')).length, 0); assert.equal(await p.evaluate(() => document.activeElement.textContent), 'Bericht zeigen');
+    await p.tap('[data-karte=schnee]'); assert.equal(await p.isVisible('#law-wahl'), false);
+  });
+  for (const [b, h, gross] of [[568, 320, ''], [568, 320, '200%'], [320, 568, '200%'], [874, 402, '200%'], [402, 874, '']]) await test('Lawinenkarte: Legende verdeckt „Alle zeigen“ nicht, ' + b + ' × ' + h + ' ' + gross, async (p, st) => {
+    await ueberall(p, st, 2); await fertig(p); if (gross) await p.evaluate((g) => { document.documentElement.style.fontSize = g; }, gross); await p.$eval('[data-karte=lawinen]', (e) => e.click()); await warte(p, () => document.querySelector('.law-flaeche[data-law]')); await p.waitForTimeout(150);
+    const m = await p.evaluate(() => { const l = document.getElementById('legende-law'), r = l.getBoundingClientRect(); return { luft: r.top - document.getElementById('karte-alle').getBoundingClientRect().bottom, quer: [...l.querySelectorAll('span')].some((s) => s.scrollWidth > s.clientWidth + 1), text: l.innerText.replace(/\s+/g, ' ') }; });
+    assert.ok(m.luft >= 0, 'Überdeckung ' + m.luft); assert.equal(m.quer, false, 'Text abgeschnitten'); assert.match(m.text, /1.*2.*3.*4.*5.*grau: keine Angabe/);
+  }, { viewport: { width: b, height: h } });
   for (const id of ['stubai', 'soelden']) await test('Lawinenkarte: Marke mit mehreren Gebieten zeigt das mit der höchsten Stufe, ' + id, async (p, st) => {
     const r = await p.evaluate((x) => WARNREGIONEN[x][0], id); await ueberall(p, st, 2, { [r]: 4 }); await lawKarte(p); const m = await p.$$eval('.marke', (l) => l.map((e) => [e.getAttribute('aria-label'), e.querySelector('.marke-punkt').firstChild.textContent])), name = await p.evaluate((x) => GEBIETE_START.find((g) => g.id === x).name, id);
     const k = m.find(([a]) => a.startsWith(name)); assert.equal(k?.[1][0], '4', JSON.stringify(m)); assert.match(k[0], /weitere/);
