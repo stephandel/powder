@@ -56,8 +56,8 @@ body[data-reiter="mehr"] .steuer { display: none; }
 
 /* Karte */
 body[data-reiter="karte"] { overflow: hidden; }
-body[data-reiter="karte"] .inhalt { block-size: 100dvh; display: flex; flex-direction: column; padding-block-end: calc(var(--leiste-hoehe) + var(--tabbar-unten) + var(--s2)); }
-#reiter-karte { flex: 1; min-block-size: 0; }
+body[data-reiter="karte"] .inhalt { block-size: 100dvh; display: flex; flex-direction: column; padding-block-end: calc(var(--leiste-hoehe) + var(--tabbar-unten) + var(--s2)); overflow-y: auto; }   /* schiebt sich nur, wenn große Schrift die Karte unter den Rand drückt */
+#reiter-karte { flex: 1 0 auto; min-block-size: max(200px, 7rem); }
 .karte-huelle { position: relative; z-index: 0; block-size: 100%; min-block-size: max(200px, 7rem); border-radius: var(--r-kachel); overflow: hidden; }
 #karte { position: absolute; inset: 0; background: var(--bg-2); font-family: var(--font); }
 #karte .leaflet-tile { filter: saturate(.55) brightness(1.04); }
