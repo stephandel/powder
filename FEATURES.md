@@ -7,4 +7,4 @@
 5. Geöffnete Lifte, Webcams, Lawinenlage: nur mit geklärten Rechten.
 6. Lawinenkarte, Funde der Fable-Prüfung vom 30.12.2026 (Vorlesefunktion, Legende bei wenig Höhe, Sperre gegen vergessene Build-Nummer): erledigt am 31.12.2026.
 7. Klein, aus der Fable-Prüfung vom 31.12.2026 (Umlaute der Salzburger Stationen, Legende bei dreifacher Schrift, Ansage bei abgelaufenem Lawinenbericht): erledigt am 02.01.2027.
-8. Bei dreifacher Schrift ragt der Umschalter „Schnee | Lawinen“ auf schmalen Geräten rechts aus der Karte (320 breit: 73 Punkte).
+8. **Kartenseite bei sehr großer Schrift** (gemessen 02.01.2027, steckt auch in Build 15): Sie lässt sich nicht nach unten schieben. Bei 402 Breite ab etwa dreifacher, bei 320 Breite schon ab doppelter Schrift liegt die Karte unter dem Bildschirmrand und ist nicht erreichbar; die untere Leiste läge dann außerdem über der Legende. Bis 200 % auf 402 Breite ist alles in Ordnung. Braucht einen Umbau der Kartenseite. Außerdem ragt bei dreifacher Schrift der Umschalter „Schnee | Lawinen“ auf schmalen Geräten rechts aus der Karte (320 breit: 73 Punkte).
