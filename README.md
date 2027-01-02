@@ -37,7 +37,7 @@ Die 104 % oben stammen von automatischen Stationen, deren Neuschnee das SLF selb
 
 ## Kartenwecker (gebaut 02.01.2027, noch aus)
 GitHub hält den Zwei-Stunden-Takt nicht ein: am 01.01.2027 kamen 3 statt 12 Läufe, mit Lücken bis 10 Stunden. `server/karten-wecker.mjs` im Mitteilungs-Dienst stößt den Ablauf darum selbst an, sobald die veröffentlichten Karten zwei Stunden alt sind. Der Zeitplan bei GitHub bleibt als Rückfall; war er pünktlich, tut der Wecker nichts.
-- Aus, solange der Schlüssel fehlt. Einschalten: bei GitHub einen „Fine-grained token“ nur für das Projekt `powder` anlegen, einziges Recht „Actions: Read and write“, in `_privat/github-karten.txt` ablegen und den Dienst veröffentlichen. Ausschalten: den Schlüssel bei GitHub löschen.
+- Aus, solange der Schlüssel fehlt. Einschalten: bei GitHub einen „Fine-grained token“ nur für das Projekt `powder` anlegen, einziges Recht „Actions: Read and write“, Laufzeit selbst wählen (voreingestellt sind nur 30 Tage, danach steht der Wecker still und GitHub rechnet wieder nur nach seinem Zeitplan), in `_privat/github-karten.txt` ablegen und den Dienst veröffentlichen. Ausschalten: den Schlüssel bei GitHub löschen.
 - Nach jedem Anstoß zwei Stunden Pause, auch wenn der Lauf scheitert (GitHub schickt zu jedem gescheiterten Lauf eine E-Mail). Ist GitHub gestört oder die Seite nicht lesbar: neuer Versuch nach 15 Minuten. Lehnt GitHub ab (Schlüssel abgelaufen, Ablauf abgeschaltet): stündlich.
 - Nachsehen ohne etwas auszulösen: `/api/verwaltung/karten` (mit Verwaltungsschlüssel) nennt letzten Anstoß und Ergebnis.
 - Tests: `node --test tests/wecker.test.mjs` gegen ein nachgestelltes GitHub, dazu `tests/dienst.test.mjs`. Gegen das echte GitHub noch nicht erprobt.
