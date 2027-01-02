@@ -44,8 +44,11 @@ async function geosphere(hol) {
 // Frei sind nur die eigenen Stationen des Landes (Impressum lawine.salzburg.at); in der Datei stehen auch die anderer Betreiber
 async function salzburg(hol) {
   const l = (await json(SALZBURG, hol)).features.filter((f) => f.properties.operator === 'LWD Salzburg'); if (!l.length) throw new Error('Salzburg: keine eigene Station erkannt');
-  return l.map((f) => { const p = f.properties, c = f.geometry.coordinates; return { name: p.name, lat: c[1], lon: c[0], hoehe: c[2], cm: typeof p.HS === 'number' ? hoehe(p.HS * 100) : null, zeit: sek(p.date) }; });   // Schneehöhe in Metern
+  return l.map((f) => { const p = f.properties, c = f.geometry.coordinates; return { name: umlaute(p.name || ''), lat: c[1], lon: c[0], hoehe: c[2], cm: typeof p.HS === 'number' ? hoehe(p.HS * 100) : null, zeit: sek(p.date) }; });   // Schneehöhe in Metern
 }
+// Salzburg schreibt ohne Umlaute. Nur bekannte Wörter (Liste vom 02.01.2027): blindes Ersetzen machte aus „Bauer“ „Baür“
+const UMLAUT = [[/hoehe/gi, 'höhe'], [/koenig/gi, 'könig'], [/huette/gi, 'hütte'], [/waend/gi, 'wänd'], [/zwoelf/gi, 'zwölf']];
+const umlaute = (s) => UMLAUT.reduce((t, [von, zu]) => t.replace(von, (m) => m[0] === m[0].toUpperCase() ? zu[0].toUpperCase() + zu.slice(1) : zu), s);
 const schoen = (s) => s.toLowerCase().replace(/(^|[\s/.\-(])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());   // GeoSphere schreibt alles groß
 function entpacken(b, muster) {   // eine Datei aus einem ZIP
   let e = b.length - 22; while (e >= 0 && b.readUInt32LE(e) !== 0x06054b50) e--; if (e < 0) throw new Error('kein ZIP');
@@ -113,5 +116,5 @@ async function los(ziel, adresse) {
   console.log(Object.keys(r.gebiete).length + ' von ' + w.GEBIETE_KATALOG.length + ' Gebieten mit Messstation, Startgebiete:');
   for (const g of w.GEBIETE_START) { const s = r.gebiete[g.id]; console.log('  ' + g.kurz.padEnd(18) + (s ? s.cm + ' cm, ' + s.name + ', ' + s.hoehe + ' m, ' + s.km + ' km, ' + s.quelle + ', ' + new Date(s.zeit * 1000).toISOString().slice(0, 16) : '–')); }
 }
-module.exports = { rechnen, zuordnen, passt, hoehe, entpacken, schoen, QUELLEN, FRISCH, FRISCH_DWD };
+module.exports = { rechnen, zuordnen, passt, hoehe, entpacken, schoen, umlaute, QUELLEN, FRISCH, FRISCH_DWD };
 if (require.main === module) los(process.argv[2], process.argv[3]).then(() => process.exit(0)).catch((e) => { console.error(e.message); process.exit(1); });

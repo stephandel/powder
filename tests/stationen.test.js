@@ -48,6 +48,13 @@ test('Alle fünf Quellen werden gelesen', async () => {
   assert.deepEqual(await q('tirol'), [['Tiroler', 78, J - 600]]); assert.deepEqual(await q('salzburg'), [['Salzburger', 123, J - 600]], 'Meter in Zentimeter, nur eigene Stationen des Landes'); assert.deepEqual(await q('slf'), [['Schweizer', 52, J - 1800]], 'einzelner Ausreißer zählt nicht');
   assert.deepEqual(await q('geosphere'), [['St.Anton/Arlberg', 33, J - 600]]); assert.deepEqual(await q('dwd'), [['Bergstation', 30, Date.parse('2026-12-27T06:00Z') / 1000]]);
 });
+test('Salzburger Namen mit Umlauten; was kein bekanntes Wort ist, bleibt wie geliefert', () => {
+  for (const [roh, soll] of [['Schmittenhoehe Schneemessfeld', 'Schmittenhöhe Schneemessfeld'], ['Koenigsleiten Berg', 'Königsleiten Berg'], ['Steinwaendhorn Windstation', 'Steinwändhorn Windstation'], ['Zauchensee/Gamskogelhuette', 'Zauchensee/Gamskogelhütte'], ['Zwoelferhorn/Bergstation', 'Zwölferhorn/Bergstation'], ['Neukirchen/Wildkogel', 'Neukirchen/Wildkogel'], ['Michaela-Bauer-Aue', 'Michaela-Bauer-Aue'], ['Schmittenhöhe', 'Schmittenhöhe']]) assert.equal(S.umlaute(roh), soll);
+});
+test('Salzburg: der Name kommt mit Umlauten in die App', async () => {
+  const j = JSON.parse(NETZ.stations_sbg); j.features[0].properties.name = 'Schmittenhoehe Schneemessfeld'; assert.equal((await S.QUELLEN.salzburg(async () => Buffer.from(JSON.stringify(j))))[0].name, 'Schmittenhöhe Schneemessfeld');
+  delete j.features[0].properties.name; assert.equal((await S.QUELLEN.salzburg(async () => Buffer.from(JSON.stringify(j)))).length, 2, 'eine Station ohne Namen reißt die anderen nicht mit');
+});
 test('Ausfall einer Quelle: ihr letzter frischer Wert gilt weiter, alte nicht', async () => {
   const alt = (o) => ({ a: { name: 'Vorher', cm: 70, bis: J + 60, quelle: 'tirol', ...o } }), r = (a, aus = ['ogd']) => S.rechnen(G, hol(aus), J, a).then((x) => x.gebiete.a.name);
   assert.equal(await r(alt()), 'Vorher'); assert.equal(await r(alt({ bis: J })), 'Bergstation'); assert.equal(await r(alt({ quelle: 'slf' })), 'Bergstation'); assert.equal(await r(alt(), []), 'Bergstation');
