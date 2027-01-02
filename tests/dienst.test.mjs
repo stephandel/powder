@@ -1,4 +1,4 @@
-// Der ganze Mitteilungs-Dienst lokal (wrangler dev, nichts bei Cloudflare) mit nachgestelltem Push- und Wetterdienst: node tests/dienst.test.mjs
+// Der ganze Mitteilungs-Dienst lokal (wrangler dev, nichts bei Cloudflare) mit nachgestelltem Push- und Wetterdienst und GitHub: node tests/dienst.test.mjs
 import { spawn } from 'node:child_process'; import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs'; import http from 'node:http'; import os from 'node:os'; import path from 'node:path';
 import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url'; import { starteEmpfaenger, testVapid } from './push-empfaenger.mjs'; import { START } from '../server/regeln.mjs';
 const W = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), WR = process.env.WRANGLER || '/Users/stephanhandel/KI Projekte/Kühlschrank Eltern/seite/node_modules/.bin/wrangler';
@@ -10,8 +10,11 @@ await new Promise((r) => wetter.listen(PORT + 2, '127.0.0.1', r)); const push = 
 let lawAus = false; const lawBericht = (n) => readFileSync(path.join(W, 'tests/fixturen/lawinen', n + '.json'));
 const lawinen = http.createServer((q, r) => { if (lawAus) { r.writeHead(500); return r.end(); } const n = q.url.includes('caaml/de') ? 'slf' : !q.url.includes('2026-12-29') ? '' : q.url.includes('AT-07') ? 'tirol' : 'salzburg'; if (!n) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': 'application/json' }); r.end(lawBericht(n)); });
 await new Promise((r) => lawinen.listen(PORT + 4, '127.0.0.1', r));
-const k = JSON.parse(readFileSync(path.join(W, 'server/wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, '')); k.main = path.join(W, 'server/worker.js'); Object.assign(k.vars, { VAPID_PUBLIC_KEY: vapid.publicKey, HERKUNFT: H, WETTER_BASIS: `http://127.0.0.1:${PORT + 2}`, LAWINEN_BASIS: `http://127.0.0.1:${PORT + 4}`, MITTEILUNGEN_TESTBETRIEB: '1' });
-writeFileSync(path.join(tmp, 'wrangler.json'), JSON.stringify(k)); writeFileSync(path.join(tmp, 'test.env'), `VAPID_PRIVATE_KEY=${vapid.privateKey}\nMITTEILUNGEN_VERWALTUNG=${GEHEIM}\n`, { mode: 0o600 });
+let kartenLauf = 0, githubAntwort = 200; const anstoesse = [], GITHUB = 'github-test-schluessel';   // die Seite mit den Karten und GitHub in einem
+const github = http.createServer((q, r) => { if (q.method === 'GET') return r.end(JSON.stringify({ lauf: Math.floor(kartenLauf / 1000).toString(36) })); q.resume().on('end', () => { anstoesse.push([q.url, q.headers.authorization]); r.writeHead(githubAntwort); r.end('{}'); }); });
+await new Promise((r) => github.listen(PORT + 5, '127.0.0.1', r));
+const k = JSON.parse(readFileSync(path.join(W, 'server/wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, '')); k.main = path.join(W, 'server/worker.js'); Object.assign(k.vars, { VAPID_PUBLIC_KEY: vapid.publicKey, HERKUNFT: H, WETTER_BASIS: `http://127.0.0.1:${PORT + 2}`, LAWINEN_BASIS: `http://127.0.0.1:${PORT + 4}`, KARTEN_BASIS: `http://127.0.0.1:${PORT + 5}/`, GITHUB_BASIS: `http://127.0.0.1:${PORT + 5}`, MITTEILUNGEN_TESTBETRIEB: '1' });
+writeFileSync(path.join(tmp, 'wrangler.json'), JSON.stringify(k)); writeFileSync(path.join(tmp, 'test.env'), `VAPID_PRIVATE_KEY=${vapid.privateKey}\nMITTEILUNGEN_VERWALTUNG=${GEHEIM}\nGITHUB_KARTEN=${GITHUB}\n`, { mode: 0o600 });
 const p = spawn(WR, ['dev', '--config', path.join(tmp, 'wrangler.json'), '--port', String(PORT), '--ip', '127.0.0.1', '--inspector-port', String(PORT + 3), '--persist-to', path.join(tmp, 'z'), '--env-file', path.join(tmp, 'test.env'), '--show-interactive-dev-session=false'], { cwd: tmp, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1', NO_COLOR: '1' } });
 let aus = ''; p.stdout.on('data', (x) => aus += x); p.stderr.on('data', (x) => aus += x); const ende = new Promise((f) => p.on('exit', f));
 let ip = 1;
@@ -64,6 +67,12 @@ try {
     await an(8, wahl(20, '14:00')); kaputt = true; await uhr('2026-12-29T14:00'); await ruf('POST', 'test/wecker', {}); assert.equal((await ruf('GET', 'lawinen')).d.quellen.tirol.am, Date.parse('2026-12-29T14:00+01:00')); assert.equal(push.an('g8').length, 0);
     kaputt = false; lawAus = true; await uhr('2026-12-29T14:35'); await ruf('POST', 'test/wecker', {}); await ruf('POST', 'test/wecker', {}); lawAus = false; assert.equal(push.an('g8').length, 1);
   });
+  await test('Kartenwecker: alte Karten einmal anstoßen, frische nicht; GitHub gestört hält die Mitteilung nicht auf; Stand nur mit Schlüssel', async () => {
+    const zustand = async (kopf = { authorization: 'Bearer ' + GEHEIM }) => { const r = await fetch(U + 'verwaltung/karten', { method: 'POST', headers: { 'content-type': 'application/json', ...kopf }, body: '{}' }); return r.status === 200 ? r.json() : r.status; }; assert.equal(await zustand({}), 403); const um = async (t) => { await uhr(t); await ruf('POST', 'test/wecker', {}); return Date.parse(t + '+01:00'); };
+    anstoesse.length = 0; kartenLauf = Date.parse('2027-01-05T06:00+01:00'); let t = await um('2027-01-05T07:30'); assert.equal(anstoesse.length, 0); assert.equal((await zustand()).ergebnis, 'Karten frisch');
+    await uhr('2027-01-05T08:00'); await Promise.all([ruf('POST', 'test/wecker', {}), ruf('POST', 'test/wecker', {})]); await um('2027-01-05T08:05'); assert.deepEqual(anstoesse, [['/repos/stephandel/powder/actions/workflows/karten.yml/dispatches', 'Bearer ' + GITHUB]]); const z = await zustand(); assert.equal(z.an, true); assert.equal(z.ergebnis, 'angestoßen'); assert.ok(!JSON.stringify(z).includes(GITHUB));
+    githubAntwort = 401; await an(9, wahl(20, '11:00')); t = await um('2027-01-05T11:00'); assert.equal(anstoesse.length, 2); assert.equal((await zustand()).ergebnis, 'abgelehnt: 401'); assert.equal((await zustand()).angestossen, Date.parse('2027-01-05T08:00+01:00')); assert.equal(push.an('g9').length, 1); assert.ok(!aus.includes(GITHUB), 'Schlüssel im Protokoll');
+  });
   await test('Bremse: ein Anschluss kommt nicht über 20 Schreibzugriffe je Minute hinaus, ein anderer geht weiter', async () => {
     const s = []; for (let i = 0; i < 45; i++) s.push((await ruf('POST', 'wahl', {})).s); assert.equal(s[0], 400); assert.ok(s.includes(429)); assert.ok(s.filter((x) => x === 400).length <= 40); ip++; assert.equal((await ruf('POST', 'wahl', {})).s, 400);
   });
@@ -73,4 +82,4 @@ try {
   });
   assert.deepEqual(push.fehler, []);
 } catch (e) { schlecht++; console.log('ABBRUCH ' + e.message); }
-p.kill(); await ende; await push.stopp(); wetter.close(); wetter.closeAllConnections(); lawinen.close(); lawinen.closeAllConnections(); rmSync(tmp, { recursive: true, force: true }); console.log(`${gut} bestanden, ${schlecht} fehlgeschlagen`); process.exit(schlecht ? 1 : 0);
+p.kill(); await ende; await push.stopp(); wetter.close(); wetter.closeAllConnections(); lawinen.close(); lawinen.closeAllConnections(); github.close(); github.closeAllConnections(); rmSync(tmp, { recursive: true, force: true }); console.log(`${gut} bestanden, ${schlecht} fehlgeschlagen`); process.exit(schlecht ? 1 : 0);

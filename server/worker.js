@@ -1,6 +1,7 @@
 // worker.js – Mitteilungs-Dienst von Powder (Cloudflare Worker + Durable Object). Prüft je Gerät einmal am Tag zur gewählten Uhrzeit, ob in einem seiner
 // Gebiete in den nächsten 24 Stunden mindestens die gewählte Menge Neuschnee fällt, und schickt dann eine Mitteilung.
 // Dazu holt er die amtlichen Lawinenberichte (lawinen.mjs) und gibt sie verkleinert an die App weiter.
+// Mit Schlüssel stößt er außerdem bei GitHub das Rechnen der Schneekarten an (karten-wecker.mjs); ohne ist das aus.
 // Gespeichert wird je Gerät: Push-Adresse mit Schlüsseln, Menge, Uhrzeit, Gebiete und eine zufällige Kennung. Sonst nichts über den Menschen.
 // Öffentlich erreichbar, darum: nur Aufrufe von der Seite der App (Herkunft), Obergrenze der Geräte, Bremse je Anschluss (Cloudflare, ohne eigene Speicherung).
 // Muster: Bibliothek module/mitteilungen (M217) und Rauhnächte/server/worker.js.
@@ -10,6 +11,7 @@ import { mitteilungsRouten, gleich, API } from './mitteilungen/mitteilungen-rout
 import { ortsZeit, imFenster, faelligeSenden, weckerStellen, weckerLauf } from './mitteilungen/zeitplan.js';
 import { GRENZEN } from './mitteilungen/mitteilungen-kern.js';
 import { auffrischen } from './lawinen.mjs';
+import { wecken } from './karten-wecker.mjs';
 import { pruefeWahl, abrufAdresse, reihen, nachricht, FENSTER, START } from './regeln.mjs';
 
 const json = (status, daten) => new Response(JSON.stringify(daten), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -44,8 +46,15 @@ export class Schneemelder extends DurableObject {
       if (neu !== this.lawinen) { this.lawinen = neu; await this.ctx.storage.put('lawinen', neu); }
     })().finally(() => { this.lawinenLauf = null; });
   }
-  async alarm() {   // beides unabhängig: ein Fehler beim einen hält das andere nicht auf
-    await weckerLauf(this.ctx.storage, TAKT, async () => { for (const r of await Promise.allSettled([this.pruefen(), this.lawinenHolen()])) if (r.status === 'rejected') console.error('Fehler im Wecker:', r.reason?.message); });
+  // Schneekarten: höchstens ein Anstoß zugleich; wecken entscheidet selbst, was fällig ist
+  kartenWecken() {
+    return this.kartenLauf ||= (async () => {
+      const st = this.ctx.storage, alt = await st.get('karten'), merken = (z) => st.put('karten', z), test = this.test ? { seite: this.env.KARTEN_BASIS, github: this.env.GITHUB_BASIS || 'fehlt:' } : {};
+      const neu = await wecken(alt, this.jetzt(), { schluessel: this.env.GITHUB_KARTEN, seite: this.env.MITTEILUNGEN_START, ...test, merken }); if (neu !== alt) await merken(neu);
+    })().finally(() => { this.kartenLauf = null; });
+  }
+  async alarm() {   // alles unabhängig: ein Fehler beim einen hält das andere nicht auf
+    await weckerLauf(this.ctx.storage, TAKT, async () => { for (const r of await Promise.allSettled([this.pruefen(), this.lawinenHolen(), this.kartenWecken()])) if (r.status === 'rejected') console.error('Fehler im Wecker:', r.reason?.message); });
   }
   async pruefen() {
     const ms = this.jetzt(), ort = ortsZeit(ms), datum = ort.slice(0, 10), st = this.ctx.storage;
@@ -92,8 +101,9 @@ export class Schneemelder extends DurableObject {
       if (!(await this.mt.abosVon(e.geraet)).length) return json(404, { fehler: 'Dieses Gerät ist nicht für Mitteilungen angemeldet.' });
       await this.ctx.storage.put(WAHL + e.geraet, w); return json(200, { ok: true });
     }
-    if (pfad === 'api/verwaltung/wetter') {   // Diagnose vom Mac: Nimmt der Wetterdienst Anfragen von hier an? Schickt nichts.
+    if (pfad === 'api/verwaltung/wetter' || pfad === 'api/verwaltung/karten') {   // Diagnose vom Mac: Nimmt der Wetterdienst Anfragen von hier an? Was tat der Kartenwecker zuletzt? Schickt nichts.
       const geheim = this.env.MITTEILUNGEN_VERWALTUNG || ''; if (geheim.length < 24 || !(await gleich(kopf.get('authorization') || '', 'Bearer ' + geheim))) return json(403, { fehler: 'Nicht erlaubt.' });
+      if (pfad.endsWith('karten')) return json(200, { an: !!(this.env.GITHUB_KARTEN || '').trim(), ...(await this.ctx.storage.get('karten')) });
       this.werte.clear();
       try { const w = await this.wetter(START); return json(200, { gebiete: w.size, geraete: (await this.mt.abosVon(null)).length, nachricht: nachricht({ schwelle: 1, gebiete: START }, w, this.jetzt() / 1000) }); } catch (f) { return json(502, { fehler: f.message }); }
     }

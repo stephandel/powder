@@ -35,8 +35,15 @@ Die 104 % oben stammen von automatischen Stationen, deren Neuschnee das SLF selb
 - `tools/pruefbuild.js` bricht den Lauf ab, wenn sich eine Datei der App geändert hat, die Build-Nummer aber nicht: sonst behielten alle Geräte die alte Fassung. Bis `node tools/bauen.js` nachgeholt ist, stehen auch die Karten still, nach etwa einem Tag fehlen Stücke für „Gefallen“; also nach jedem Push den Lauf ansehen.
 - GitHub schaltet Zeitpläne nach 60 Tagen ohne Änderung im Projekt ab; dann unter „Actions“ wieder einschalten.
 
+## Kartenwecker (gebaut 02.01.2027, noch aus)
+GitHub hält den Zwei-Stunden-Takt nicht ein: am 01.01.2027 kamen 3 statt 12 Läufe, mit Lücken bis 10 Stunden. `server/karten-wecker.mjs` im Mitteilungs-Dienst stößt den Ablauf darum selbst an, sobald die veröffentlichten Karten zwei Stunden alt sind. Der Zeitplan bei GitHub bleibt als Rückfall; war er pünktlich, tut der Wecker nichts.
+- Aus, solange der Schlüssel fehlt. Einschalten: bei GitHub einen „Fine-grained token“ nur für das Projekt `powder` anlegen, einziges Recht „Actions: Read and write“, in `_privat/github-karten.txt` ablegen und den Dienst veröffentlichen. Ausschalten: den Schlüssel bei GitHub löschen.
+- Nach jedem Anstoß zwei Stunden Pause, auch wenn der Lauf scheitert (GitHub schickt zu jedem gescheiterten Lauf eine E-Mail). Ist GitHub gestört oder die Seite nicht lesbar: neuer Versuch nach 15 Minuten. Lehnt GitHub ab (Schlüssel abgelaufen, Ablauf abgeschaltet): stündlich.
+- Nachsehen ohne etwas auszulösen: `/api/verwaltung/karten` (mit Verwaltungsschlüssel) nennt letzten Anstoß und Ergebnis.
+- Tests: `node --test tests/wecker.test.mjs` gegen ein nachgestelltes GitHub, dazu `tests/dienst.test.mjs`. Gegen das echte GitHub noch nicht erprobt.
+
 ## Gemessene Schneehöhe („Schnee liegt“)
-`tools/stationen.js` läuft im selben Ablauf nach den Karten und schreibt `karten/stationen.json`. Quellen (alle CC BY 4.0): Land Tirol, Land Salzburg (seit 31.12.2026, nur Stationen mit Betreiber „LWD Salzburg“, die anderen sind laut Impressum nicht frei), SLF, GeoSphere Austria, DWD.
+`tools/stationen.js` läuft im selben Ablauf nach den Karten und schreibt `karten/stationen.json`. Quellen (alle CC BY 4.0): Land Tirol, Land Salzburg (seit 31.12.2026, nur Stationen mit Betreiber „LWD Salzburg“, die anderen sind laut Impressum nicht frei; Umlaute in den Namen setzt eine Wortliste ein), SLF, GeoSphere Austria, DWD.
 - Je Gebiet gilt die nächste Station: höchstens 12 km entfernt, mindestens mittlere Höhe des Gebiets minus 50 m, höchstens 200 m über dem Berg. Nichts wird umgerechnet. Am 29.12.2026 traf das für 15 der 20 Startgebiete zu, für 389 von 871 insgesamt.
 - Abgeblasene oder defekte Stationen fallen weg: weniger als ein Viertel oder mehr als das Dreifache des mittleren Werts von mindestens vier Nachbarn (25 km, 350 m Höhe), wenn dort 30 cm oder mehr liegen. Am 29.12.2026 lagen 7 von 355 vergleichbaren Stationen unter einem Viertel (dabei genügten drei Nachbarn).
 - Stehen zwei Stationen am selben Ort (1 km, 100 m Höhe) und meldet eine mehr als doppelt so viel wie die andere, gilt keine. Am 31.12.2026 traf das 2 von 6 solchen Paaren.
