@@ -20,15 +20,23 @@ test('Alte Karten: genau ein Anstoß, richtig adressiert, vorher gemerkt', () =>
   assert.equal((await g.an(T, KEY + '\n')).ergebnis, 'angestoßen'); const [r, ...mehr] = g.rufe; assert.equal(mehr.length, 0);
   assert.equal(r.url, '/repos/stephandel/powder/actions/workflows/karten.yml/dispatches'); assert.equal(r.art, 'POST'); assert.deepEqual(r.daten, { ref: 'main' }); assert.equal(r.kopf.authorization, 'Bearer ' + KEY); assert.ok(r.kopf['user-agent']); assert.equal(r.kopf['x-github-api-version'], '2026-03-10');
   assert.equal(g.gemerkt[0].rufe, 0, 'erst merken, dann anstoßen'); assert.ok(g.gemerkt[0].z.naechst > T);
-  for (let m = 5; m < PAUSE / MIN; m += 5) await g.an(T + m * MIN); assert.equal(g.rufe.length, 1, 'Lauf scheitert: kein Dauerfeuer'); await g.an(T + PAUSE); assert.equal(g.rufe.length, 2);
+  for (let m = 5; m < 360; m += 5) await g.an(T + m * MIN); assert.equal(g.rufe.length, 1, 'Lauf brachte nichts: kein Dauerfeuer'); await g.an(T + 360 * MIN); assert.equal(g.rufe.length, 2);
 }));
-test('Frische Karten (GitHub war pünktlich oder es wurde hochgeladen): kein Anstoß, erst zwei Stunden nach dem letzten Lauf', () => github(async (g) => {
-  g.lauf = T - 50 * MIN; for (let m = 0; m < 70; m += 5) await g.an(T + m * MIN); assert.equal(g.rufe.length, 0); assert.equal(g.geholt, 1, 'fragt nicht alle fünf Minuten nach');
-  await g.an(T + 70 * MIN); assert.equal(g.rufe.length, 1); assert.equal(ALT, 120 * MIN);
+test('Frische Karten (GitHub war pünktlich oder es wurde hochgeladen): kein Anstoß, erst 130 Minuten nach dem letzten Lauf', () => github(async (g) => {
+  g.lauf = T - 50 * MIN; for (let m = 0; m < 80; m += 5) await g.an(T + m * MIN); assert.equal(g.rufe.length, 0); assert.equal(g.geholt, 1, 'fragt nicht alle fünf Minuten nach');
+  await g.an(T + 80 * MIN); assert.equal(g.rufe.length, 1); assert.equal(ALT, 130 * MIN);
 }));
-test('Ein Tag mit einem Lauf kurz nach jedem Anstoß: 12 Anstöße, nie zwei dicht hintereinander', () => github(async (g) => {
+test('Ein Tag mit einem Lauf kurz nach jedem Anstoß: 10 oder 11 Anstöße, nie zwei dicht hintereinander', () => github(async (g) => {
   const wann = []; for (let m = 0; m < 1440; m += 5) { const n = g.rufe.length; await g.an(T + m * MIN); if (g.rufe.length > n) { wann.push(m); g.lauf = T + (m + 2) * MIN; } }
-  assert.ok(wann.length >= 11 && wann.length <= 12, wann.length + ' Anstöße'); for (let i = 1; i < wann.length; i++) { const d = wann[i] - wann[i - 1]; assert.ok(d >= 120 && d <= 130, 'Abstand ' + d); }
+  assert.ok(wann.length >= 10 && wann.length <= 11, wann.length + ' Anstöße'); for (let i = 1; i < wann.length; i++) { const d = wann[i] - wann[i - 1]; assert.ok(d >= 130 && d <= 140, 'Abstand ' + d); }
+}));
+test('Läufe scheitern dauerhaft: 6 Stunden Pause, dann nur noch einmal am Tag; kommen wieder Karten, gilt der normale Takt', () => github(async (g) => {
+  const wann = []; let m = 0; const bis = async (ende) => { for (; m < ende; m += 5) { const n = g.rufe.length; await g.an(T + m * MIN); if (g.rufe.length > n) wann.push(m / 60); } };
+  await bis(77 * 60); assert.match(g.stand.ergebnis, /keine neuen Karten/); await bis(80 * 60); assert.deepEqual(wann, [0, 6, 30, 54, 78]); g.lauf = T + 80 * 3600e3; wann.length = 0; await bis(83 * 60);
+  assert.equal(wann.length, 1, 'merkt binnen einer Stunde, dass es wieder geht'); assert.ok(wann[0] >= 82 && wann[0] <= 82.5, wann[0]); wann.length = 0; await bis(89 * 60); assert.equal(wann.length, 1, 'neue Störung beginnt wieder bei 6 Stunden');
+}));
+test('GitHubs eigener Zeitplan ist pünktlich (alle zwei Stunden, nach 2 Minuten online): bei keinem Versatz ein überzähliger Anstoß', () => github(async (g) => {
+  for (let v = 0; v < 5; v++) { g.stand = undefined; for (let m = 0; m < 1440; m += 5) { g.lauf = T + (Math.floor((m + v - 2) / 120) * 120 - v) * MIN; await g.an(T + m * MIN); } assert.equal(g.rufe.length, 0, 'Versatz ' + v); }
 }));
 test('Seite nicht lesbar, leer oder mit Zukunftsdatum: kein Anstoß, später neuer Versuch', () => github(async (g) => {
   let ms = T; for (const o of [{ seite: 503 }, { seite: 404 }, { roh: '<html>' }, { roh: '{}' }, { roh: 'null' }, { roh: '{"lauf":5}' }, { lauf: T + 864e5 }]) { Object.assign(g, { seite: 200, roh: undefined, lauf: T - 3 * 3600e3 }, o); assert.match((await g.an(ms)).ergebnis, /nicht lesbar/, JSON.stringify(o)); assert.equal(g.stand.naechst, ms + NOCHMAL); ms += NOCHMAL; }
