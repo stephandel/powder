@@ -178,6 +178,17 @@ async function einTest(name, f, opt, init) {
     await p.$eval('.law-flaeche[data-region="AT-07-15"]', (e) => e.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: 420 }))); await p.clock.runFor(400); assert.match(await p.textContent('.leaflet-popup-content'), /3Erheblich/);
     await p.clock.runFor(480e3); assert.equal((await p.$$('.law-flaeche[data-law]')).length, 0); const x = await p.textContent('.leaflet-popup-content'); assert.doesNotMatch(x, /Erheblich/); assert.match(x, /^Tuxer Alpen West.*nicht, dass keine Gefahr besteht/);
   });
+  await test('Lawinenkarte: Läuft der Bericht im offenen Infofenster ab, sagt die Vorlesefunktion das genau einmal, und der Fokus bleibt im Fenster', async (p, st) => {
+    await ueberall(p, st, 3); for (const q of Object.values(st.law.quellen)) for (const x of q.berichte) x.bis = st.law.jetzt + 400e3; await lawKarte(p); assert.equal(await p.getAttribute('#law-ansage', 'role'), 'status');
+    await p.selectOption('#law-region', 'AT-07-15'); await p.focus('#law-wahl button'); await p.keyboard.press('Enter'); await p.clock.runFor(400); await p.focus('.leaflet-popup .law-link'); assert.equal(await p.textContent('#law-ansage'), '');
+    await p.evaluate(() => { window.gesagt = []; new MutationObserver(() => gesagt.push(document.getElementById('law-ansage').textContent)).observe(document.getElementById('law-ansage'), { childList: true }); });
+    await p.clock.runFor(480e3); assert.deepEqual(await p.evaluate(() => gesagt), ['Lawinenbericht Tuxer Alpen West: Die Stufe gilt nicht mehr. Das heißt nicht, dass keine Gefahr besteht.']); assert.ok(await p.evaluate(() => !!document.activeElement.closest('.leaflet-popup')), 'Fokus verloren');
+    await p.keyboard.press('Escape'); await p.clock.runFor(400); assert.equal((await p.$$('.leaflet-popup')).length, 0);
+  });
+  for (const min of [7, 9.5]) await test('Lawinen: Läuft der Bericht im offenen Gebiet ab, sagt die Vorlesefunktion es, nach ' + min + ' Minuten', async (p, st) => {
+    for (const q of Object.values(st.law.quellen)) for (const x of q.berichte) x.bis = st.law.jetzt + min * 60e3; assert.match(await lawine(p, 'hintertux'), /^3Erheblich/); assert.equal(await p.textContent('#gebiet-ansage'), '');
+    await p.clock.runFor(660e3); assert.match(await p.textContent('#gebiet-ansage'), /^Lawinenbericht .*Hintertux.*: Die Stufe gilt nicht mehr\./); await p.tap('#blatt-gebiet [data-zu]'); await p.clock.runFor(400); await p.tap('[data-id=hintertux]'); await p.clock.runFor(400); assert.equal(await p.textContent('#gebiet-ansage'), '', 'beim neuen Öffnen leer');
+  });
   for (const h of [700, 760, 874]) await test('Karte: Legende schneidet keine Namen an, Höhe ' + h, async (p) => {
     await fertig(p); for (const art of ['schnee', 'lawinen']) { await p.tap('[data-karte=' + art + ']'); await p.tap('#karte-alle'); await p.waitForTimeout(200);
       const u = await p.evaluate(() => { const o = [...document.querySelectorAll('.legende')].find((l) => l.offsetHeight).getBoundingClientRect().top; return [...document.querySelectorAll('.marke-name')].filter((n) => n.getBoundingClientRect().bottom > o).map((n) => n.textContent); }); assert.deepEqual(u, [], art); }
@@ -191,7 +202,7 @@ async function einTest(name, f, opt, init) {
     await p.keyboard.press('Escape'); await p.clock.runFor(400); assert.equal((await p.$$('.leaflet-popup')).length, 0); assert.equal(await p.evaluate(() => document.activeElement.textContent), 'Bericht zeigen');
     await p.tap('[data-karte=schnee]'); assert.equal(await p.isVisible('#law-wahl'), false);
   });
-  for (const [b, h, gross] of [[568, 320, ''], [568, 320, '200%'], [320, 568, '200%'], [874, 402, '200%'], [402, 874, '']]) await test('Lawinenkarte: Legende verdeckt „Alle zeigen“ nicht, ' + b + ' × ' + h + ' ' + gross, async (p, st) => {
+  for (const [b, h, gross] of [[568, 320, ''], [568, 320, '200%'], [320, 568, '200%'], [874, 402, '200%'], [402, 874, ''], [320, 568, '300%'], [375, 667, '300%'], [568, 320, '300%']]) await test('Lawinenkarte: Legende verdeckt „Alle zeigen“ nicht, ' + b + ' × ' + h + ' ' + gross, async (p, st) => {
     await ueberall(p, st, 2); await fertig(p); if (gross) await p.evaluate((g) => { document.documentElement.style.fontSize = g; }, gross); await p.$eval('[data-karte=lawinen]', (e) => e.click()); await warte(p, () => document.querySelector('.law-flaeche[data-law]')); await p.waitForTimeout(150);
     const m = await p.evaluate(() => { const l = document.getElementById('legende-law'), r = l.getBoundingClientRect(); return { luft: r.top - document.getElementById('karte-alle').getBoundingClientRect().bottom, quer: [...l.querySelectorAll('span')].some((s) => s.scrollWidth > s.clientWidth + 1), text: l.innerText.replace(/\s+/g, ' ') }; });
     assert.ok(m.luft >= 0, 'Überdeckung ' + m.luft); assert.equal(m.quer, false, 'Text abgeschnitten'); assert.match(m.text, /1.*2.*3.*4.*5.*grau: keine Angabe/);

@@ -6,7 +6,7 @@
   function punkte(r) { var aus = [], b = 0, l = 0; for (var i = 0; i < r.length; i += 2) { b += r[i]; l += r[i + 1]; aus.push([b / 1000, l / 1000]); } return aus; }
   function inhalt(id) { return '<h3>' + PW.esc(w.WARNREGION_NAMEN[id] || id) + '</h3>' + Lawinen.region(id).html; }
   function oeffnen(id, wo) {
-    var oben = document.querySelector('.karte-leiste').offsetHeight + 16, gr = karte.getSize(); fenster = L.popup({ maxWidth: Math.min(270, gr.x - 52), maxHeight: Math.max(120, gr.y - oben - 110), autoPanPaddingTopLeft: [8, oben], autoPanPaddingBottomRight: [8, 8], className: 'law-popup' }).setLatLng(wo).setContent(inhalt(id)); fenster.region = id; fenster.stand = inhalt(id); fenster.openOn(karte);
+    var oben = document.querySelector('.karte-leiste').offsetHeight + 16, gr = karte.getSize(); fenster = L.popup({ maxWidth: Math.min(270, gr.x - 52), maxHeight: Math.max(120, gr.y - oben - 110), autoPanPaddingTopLeft: [8, oben], autoPanPaddingBottomRight: [8, 8], className: 'law-popup' }).setLatLng(wo).setContent(inhalt(id)); fenster.region = id; fenster.stand = inhalt(id); fenster.stufe = Lawinen.region(id).stufe; document.getElementById('law-ansage').textContent = ''; fenster.openOn(karte);
   }
   // Auswahl für Tastatur und Vorlesefunktion: eine Liste statt 229 einzelner Flächen
   var LAENDER = [['AT-07', 'Tirol'], ['AT-05', 'Salzburg'], ['AT-08', 'Vorarlberg'], ['CH-', 'Schweiz'], ['DE-BY', 'Bayern'], ['', 'Weitere']];
@@ -35,7 +35,7 @@
   }
   function malen() {   // nur ändern, was sich ändert
     if (!an || !gruppe) return;
-    if (fenster && karte.hasLayer(fenster)) { var neu = inhalt(fenster.region); if (neu !== fenster.stand) { fenster.stand = neu; fenster.setContent(neu); } }   // auch ein offenes Fenster zeigt nie eine abgelaufene Stufe
+    if (fenster && karte.hasLayer(fenster)) { var neu = inhalt(fenster.region); if (neu !== fenster.stand) { var el = fenster.getElement(), drin = el.contains(document.activeElement), s = Lawinen.region(fenster.region).stufe; fenster.stand = neu; fenster.setContent(neu); if (drin && !el.contains(document.activeElement)) { el.tabIndex = -1; el.focus({ preventScroll: true }); } Lawinen.ansagen(document.getElementById('law-ansage'), w.WARNREGION_NAMEN[fenster.region] || fenster.region, fenster.stufe, s); fenster.stufe = s; } }   // auch ein offenes Fenster zeigt nie eine abgelaufene Stufe
     gruppe.eachLayer(function (f) { var el = f.getElement(); if (!el) return; var s = Lawinen.region(f.region).stufe; el.setAttribute('data-region', f.region); if (s) { if (el.getAttribute('data-law') !== String(s)) el.setAttribute('data-law', s); } else el.removeAttribute('data-law'); });
   }
   // nach einem Fehlschlag versucht es jeder Anlass neu (Reiterwechsel, Rückkehr, wieder Netz, alle 10 Minuten)

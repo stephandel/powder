@@ -58,7 +58,7 @@ body[data-reiter="mehr"] .steuer { display: none; }
 body[data-reiter="karte"] { overflow: hidden; }
 body[data-reiter="karte"] .inhalt { block-size: 100dvh; display: flex; flex-direction: column; padding-block-end: calc(var(--leiste-hoehe) + var(--tabbar-unten) + var(--s2)); }
 #reiter-karte { flex: 1; min-block-size: 0; }
-.karte-huelle { position: relative; z-index: 0; block-size: 100%; min-block-size: 200px; border-radius: var(--r-kachel); overflow: hidden; }
+.karte-huelle { position: relative; z-index: 0; block-size: 100%; min-block-size: max(200px, 7rem); border-radius: var(--r-kachel); overflow: hidden; }
 #karte { position: absolute; inset: 0; background: var(--bg-2); font-family: var(--font); }
 #karte .leaflet-tile { filter: saturate(.55) brightness(1.04); }
 @media (prefers-color-scheme: dark) { #karte .leaflet-tile { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.88) saturate(.45); } }
@@ -90,6 +90,7 @@ body[data-reiter="karte"][data-kartenart="lawinen"] :is(.steuer-art, .steuer-tag
 /* Wenig Kartenhöhe (Querformat, große Schrift): Legende der Lawinenkarte in einer Zeile, sonst verdeckt sie „Alle zeigen“ */
 .karte-huelle { container: karte / size; }
 @container karte (max-height: 240px) { .legende i { display: none; } #legende-law { display: flex; gap: 6px; padding: 2px; inset-block-end: calc(var(--quellen, 30px) + 2px); } #legende-law div { flex: 1 1 60%; margin: 0; } #legende-law div:first-child { flex-basis: 40%; } }
+@container karte (max-width: 260px) { .legende i { display: none; } }
 /* Warnregion ohne Tippen auf die Karte wählen: für Tastatur und Vorlesefunktion, sichtbar nur mit Fokus */
 .law-wahl { position: absolute; z-index: 600; inset-block-end: calc(var(--quellen, 30px) + 6px); inset-inline: var(--s2); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); padding: var(--s2) var(--s3); border-radius: var(--r-button); background: var(--bg-2); font-size: var(--fs-footnote); }
 .law-wahl:not(:focus-within) { inset-inline-end: auto; inline-size: 1px; block-size: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }

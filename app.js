@@ -8,7 +8,7 @@
   var KATALOG = Object.create(null); GEBIETE_KATALOG.forEach(function (g) { KATALOG[g.id] = g; });
 
   // Kaltstart: Auswahl immer auf Anfang; nur Gebiete und letzte Werte bleiben
-  var wahl = { art: ANFANG.art, tage: ANFANG.tage, tag: 0 }, reiter = 'karte', kartenArt = 'schnee', offenesGebiet = null;
+  var wahl = { art: ANFANG.art, tage: ANFANG.tage, tag: 0 }, reiter = 'karte', kartenArt = 'schnee', offenesGebiet = null, lawGesagt = 0;   // lawGesagt: Stufe, die im offenen Gebiet zuletzt stand
   var ids = PW.merk('gebiete'); if (!Array.isArray(ids)) ids = GEBIETE_START.map(function (g) { return g.id; });
   ids = ids.filter(function (id) { return KATALOG[id]; });
   var daten = Object.create(null), alt = PW.merk('werte-1') || {};   // je Gebiet { stand, t0, berg[], tal[], … }; Kaputtes aus dem Speicher fällt weg
@@ -188,10 +188,11 @@
     return '<p class="liegt-cm">' + PW.zahl(s.cm) + '<small> cm</small></p><p class="liegt-ort"><b>' + esc(s.name) + '</b>, ' + PW.zahl(s.hoehe) + ' m, ' + (s.km < 1 ? 'im Gebiet' : s.km + ' km entfernt') + '<br>Gemessen ' + wann + ' · ' + esc(MESSNETZ[s.quelle] || '') + '</p>';
   }
   function lawinenZeigen() {   // Kasten im Gebiet und Felder in der Übersicht; nur anfassen, was sich ändert
-    var el = $('lawinen'); if (el && offenesGebiet) { var h = Lawinen.zeigen(offenesGebiet); if (el.dataset.stand !== h) { el.innerHTML = h; el.dataset.stand = h; } }
+    var el = $('lawinen'); if (el && offenesGebiet) { var h = Lawinen.zeigen(offenesGebiet); if (el.dataset.stand !== h) { el.innerHTML = h; el.dataset.stand = h; } lawAnsagen(); }
     if (reiter === 'liste') { lawinenFelder(); satzZeigen(); }
     if (reiter === 'karte' && lawAn()) { LawinenKarte.malen(); satzZeigen(); if (markenStand !== lawStand()) markenZeigen(); }
   }
+  function lawAnsagen() { var s = Lawinen.kurz(offenesGebiet).stufe; Lawinen.ansagen($('gebiet-ansage'), KATALOG[offenesGebiet].name, lawGesagt, s); lawGesagt = s; }
   function lawText(k) {   // zum Vorlesen, in Übersicht und Karte gleich
     var w = Lawinen.wort; return k.art === 'laedt' ? '' : !k.stufe ? ', Lawinengefahr: keine Angabe' : ', Lawinengefahr jetzt ' + k.stufe + ', ' + w(k.stufe) + (k.nah ? ', nahebei ' + k.nah + ', ' + w(k.nah) : '') + (k.plus ? ', daneben eine Region ohne bekannte Stufe' : '');
   }
@@ -313,7 +314,7 @@
   function zurueck(n) { if (stapel.length && !zuLaeuft) { zuLaeuft = true; history.go(-(n || 1)); } }
   window.addEventListener('popstate', function (e) { zuLaeuft = false; var soll = e.state && e.state.lauf === lauf ? e.state.blatt : 0; while (stapel.length > soll) blattWeg(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') zurueck(); });
-  function gebietOeffnen(id) { offenesGebiet = id; $('gebiet-inhalt').innerHTML = ''; gebietZeigen(); blattAuf('blatt-gebiet'); messungHolen(); Lawinen.laden(lawinenZeigen); }
+  function gebietOeffnen(id) { offenesGebiet = id; lawGesagt = Lawinen.kurz(id).stufe; $('gebiet-ansage').textContent = ''; $('gebiet-inhalt').innerHTML = ''; gebietZeigen(); blattAuf('blatt-gebiet'); messungHolen(); Lawinen.laden(lawinenZeigen); }
 
   // ---------- Anzeige ----------
   function zeigen() {

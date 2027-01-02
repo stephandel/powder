@@ -94,5 +94,10 @@
   function zeigen(id) {
     try { return html(auswahl(w.WARNREGIONEN[id], frische(), jetzt()), jetzt()); } catch (e) { return '<p class="law-text">' + NICHT.unklar + ' Bitte im amtlichen Bericht nachsehen.</p>' + link('https://www.avalanches.org/', 'Zu den Lawinenwarndiensten'); }
   }
-  w.Lawinen = { laden: laden, zeigen: zeigen, auswahl: auswahl, html: html, region: region, kurz: kurz, kurzfassung: kurzfassung, gueltig: gueltig, wort: function (s) { return WORT[s].toLowerCase(); } };
+  // Vorlesefunktion: Ändert sich die Stufe in einem offenen Fenster, sagt sie es. Beim ersten Laden nicht, das liest sie ohnehin.
+  function ansagen(el, wo, alt, neu) {
+    if (alt === neu || !(alt || el.textContent)) return;
+    el.textContent = 'Lawinenbericht ' + wo + ': ' + (neu ? 'Stufe jetzt ' + neu + ', ' + WORT[neu].toLowerCase() + '.' : 'Die Stufe gilt nicht mehr. Das heißt nicht, dass keine Gefahr besteht.');
+  }
+  w.Lawinen = { ansagen: ansagen, laden: laden, zeigen: zeigen, auswahl: auswahl, html: html, region: region, kurz: kurz, kurzfassung: kurzfassung, gueltig: gueltig, wort: function (s) { return WORT[s].toLowerCase(); } };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -65,6 +65,7 @@
       <div class="legende glas" id="legende"></div>
       <div class="legende glas" id="legende-law" hidden><div><span data-law="1">1<i> gering</i></span><span data-law="2">2<i> mäßig</i></span><span data-law="3">3<i> erheblich</i></span><span data-law="4">4<i> groß</i></span><span data-law="5">5<i> sehr groß</i></span></div><div><span class="law-grau">grau: keine Angabe<i>, nicht „keine Gefahr“</i></span></div></div>
       <p class="karte-offline glas" id="karte-offline" role="status" hidden>Ohne Netz fehlt der Kartenhintergrund.</p>
+      <p class="nur-sr" id="law-ansage" role="status"></p>
     </div>
   </section>
 
@@ -135,6 +136,7 @@
 <div class="blatt" id="blatt-gebiet" role="dialog" aria-modal="true" aria-labelledby="gebiet-titel" hidden>
   <div class="blatt-kopf"><h2 class="blatt-titel" id="gebiet-titel" tabindex="-1"></h2><button type="button" class="blatt-fertig" data-zu>Fertig</button></div>
   <div class="blatt-inhalt" id="gebiet-inhalt"></div>
+  <p class="nur-sr" id="gebiet-ansage" role="status"></p>
 </div>
 
 <div class="blatt" id="blatt-suche" role="dialog" aria-modal="true" aria-labelledby="suche-titel" hidden>
